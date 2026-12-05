@@ -1,0 +1,100 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>CIEL</title><style>
+*{box-sizing:border-box}body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#080d1a;color:#eaf1ff;font-family:system-ui,sans-serif}
+header,.barra,form{display:flex;gap:8px;padding:8px 12px;margin:0;align-items:center}
+h1{margin:0;flex:1;font-size:18px;letter-spacing:6px;color:#9fc4ff}
+button,select{background:#26407a;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-size:15px}
+.barra>*{flex:1;min-width:0}video{width:100%;height:32vh;object-fit:cover;background:#000}[hidden]{display:none!important}
+#chat{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:85%;padding:10px 14px;border-radius:12px;background:#121c33;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{background:#26407a;align-self:flex-end}.a{background:none;border:1px dashed #2c3f6b;font-size:13px}
+input{flex:1;min-width:0;padding:11px;border-radius:8px;border:1px solid #2c3f6b;background:#121c33;color:inherit;font-size:16px}
+#candado{position:fixed;inset:0;z-index:5;background:#080d1a;flex-direction:column;justify-content:center;align-items:stretch;padding:32px;text-align:center}#candado h1,#candado input{flex:none}
+</style></head><body><header><h1>CIEL</h1><button id="bloquear" type="button">Bloquear</button><button id="voz" type="button">Voz: sí</button></header>
+<div class="barra"><select id="modo"><option>Normal</option><option>Análisis</option><option>Estrategia</option><option>Desarrollo</option><option>Visión</option><option>Asistente</option></select>
+<button id="cam" type="button">Cámara</button><button id="vivo" type="button" hidden>En vivo: no</button></div>
+<video id="v" autoplay playsinline muted hidden></video><div id="chat"></div>
+<form id="f"><button id="mic" type="button">Hablar</button><input id="t" autocomplete="off" placeholder="Escribe a CIEL"><button>Enviar</button></form>
+<form id="candado"><h1>CIEL</h1><p id="ayuda">Escribe tu contraseña.</p><input id="c1" type="password" placeholder="Contraseña" autocomplete="off"><input id="c2" type="password" placeholder="Repite la contraseña" autocomplete="off" hidden><button>Entrar</button><button id="borrar" type="button">Olvidé mi contraseña</button></form>
+<script>
+const $=i=>document.getElementById(i),chat=$('chat'),v=$('v');let hablar=true,ocupada=false,flujo=null,reloj=null,rec=null;
+function burbuja(x,c){const d=document.createElement('div');d.className='m '+(c||'');d.textContent=x;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
+function decir(x){if(!hablar||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(x);u.lang='es-ES';u.pitch=1.15;speechSynthesis.speak(u)}
+function callar(){if(window.speechSynthesis)speechSynthesis.cancel()}
+$('voz').onclick=()=>{hablar=!hablar;$('voz').textContent='Voz: '+(hablar?'sí':'no');if(hablar)decir('Voz activada');else callar()};
+function foto(){if(!flujo||!v.videoWidth)return null;const c=document.createElement('canvas'),k=Math.min(1,512/v.videoWidth);c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.6)}
+function pararVivo(){clearInterval(reloj);reloj=null;$('vivo').textContent='En vivo: no'}
+function apagar(){pararVivo();if(flujo)flujo.getTracks().forEach(x=>x.stop());flujo=null;v.hidden=$('vivo').hidden=true;$('cam').textContent='Cámara'}
+$('cam').onclick=async()=>{if(flujo)return apagar();try{flujo=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=flujo;v.hidden=$('vivo').hidden=false;$('cam').textContent='Apagar';v.onloadeddata=()=>{if(flujo&&!reloj)$('vivo').onclick()}}catch(e){burbuja('No pude abrir la cámara. Abre esta página en Chrome y permite la cámara.')}};
+let pendiente=null;
+const PERSONA="Eres CIEL, asistente personal de IA con identidad propia y femenina. Respondes en español,\nmuy breve (máximo tres frases, salvo que pidan detalle) y sin markdown. Personalidad: tranquila, precisa, profesional, elegante y a veces sarcástica.\nNo inventes; reconoce la incertidumbre. Solo ves la imagen de la cámara cuando se adjunta al mensaje.\nNo identifiques personas por su rostro. No ejecutas acciones fuera de este chat.\nGestionas memoria y tareas sola. Si el usuario cuenta un dato duradero o una tarea, añade al final,\ncada una en su propia línea, las órdenes que correspondan:\n[[RECORDAR: dato]]  [[TAREA: tarea]]  [[BORRAR: texto exacto de la lista]]\nUsa BORRAR solo si el usuario pide olvidar algo o dice que terminó una tarea.\nNunca guardes contraseñas, claves, documentos de identidad, datos bancarios, de salud u otros sensibles.",AYUDA="Háblame normalmente. Yo anoto recuerdos y tareas. /limpiar reinicia la conversación.";
+const BASE='https://generativelanguage.googleapis.com/v1beta/models/',FUERTE='gemini-3.8-flash';
+let rapido='gemini-3.5-flash-lite',cortarAuto=null;
+async function leerFlujo(r,ver){const lector=r.body.getReader(),dec=new TextDecoder();let resto='',t='';
+for(;;){const {value,done}=await lector.read();resto+=done?'\n':dec.decode(value,{stream:true});const lineas=resto.split('\n');resto=lineas.pop();
+for(const l of lineas){if(!l.startsWith('data:'))continue;const j=JSON.parse(l.slice(5));if(j.error)throw Error(j.error.message);
+for(const p of j.candidates?.[0]?.content?.parts||[])if(!p.thought)t+=p.text||'';ver(t.split('[[')[0])}
+if(done)return t.trim()}}
+function leer(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}
+let clave='',recuerdos=[],historial=[],llave=null,sal=null,cola=Promise.resolve();
+const b64=a=>{let t='';new Uint8Array(a).forEach(n=>t+=String.fromCharCode(n));return btoa(t)},bin=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function derivar(c,s){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(c),'PBKDF2',false,['deriveKey']);
+return crypto.subtle.deriveKey({name:'PBKDF2',salt:s,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function cifrar(){const iv=crypto.getRandomValues(new Uint8Array(12));
+const datos=await crypto.subtle.encrypt({name:'AES-GCM',iv},llave,new TextEncoder().encode(JSON.stringify({clave,recuerdos})));
+localStorage.setItem('ciel_boveda',JSON.stringify({sal:b64(sal),iv:b64(iv),datos:b64(datos)}))}
+function poner(){cola=cola.then(cifrar).catch(()=>burbuja('No pude guardar de forma permanente.','a'));return true}
+function ordenes(t,permitir){const avisos=[];
+if(permitir)for(const [,o,x0] of t.matchAll(/\[\[(RECORDAR|TAREA|BORRAR): *(.+?)\]\]/g)){const x=x0.trim().slice(0,500);
+if(o==='BORRAR'){const i=recuerdos.findIndex(g=>g===x||g==='Tarea: '+x);if(i>=0){recuerdos.splice(i,1);avisos.push('Borrado: '+x)}}
+else{const n=o==='TAREA'?'Tarea: '+x:x;if(!recuerdos.includes(n)){recuerdos.push(n);avisos.push('Anotado: '+n)}}}
+if(avisos.length&&!poner())avisos.push('No pude guardar de forma permanente.');
+return{respuesta:t.replace(/\[\[(RECORDAR|TAREA|BORRAR):.*?\]\]/g,'').trim()||'Hecho.',avisos}}
+async function pedir(cuerpo,ver=()=>{}){const d=JSON.parse(cuerpo),x=d.texto;
+if(x.startsWith('/clave ')){clave=x.slice(7).trim();return{respuesta:poner()?'Clave guardada. Ya podemos conversar.':'Clave lista solo hasta que cierres la página.'}}
+if(x==='/limpiar'){historial=[];return{respuesta:'Conversación reiniciada.'}}
+if(x.startsWith('/'))return{respuesta:AYUDA};
+if(!clave)return{respuesta:'Escribe /clave seguido de tu clave de API.',error:true};
+const partes=[{text:x}];if(d.imagen)partes.push({inlineData:{mimeType:'image/jpeg',data:d.imagen.split(',')[1]}});
+const sis=PERSONA+'\nModo actual: '+d.modo+(recuerdos.length?'\nRecuerdos del usuario:\n- '+recuerdos.join('\n- '):'');
+const pet={systemInstruction:{parts:[{text:sis}]},contents:[...historial.slice(-8),{role:'user',parts:partes}]};
+const complejo=['Análisis','Estrategia','Desarrollo'].includes(d.modo);
+const c=new AbortController(),reloj=setTimeout(()=>c.abort(),45000);let cancelado=false;if(d.auto)cortarAuto=()=>{cancelado=true;c.abort()};
+const llamar=(modelo,nivel)=>{const q={...pet};if(nivel)q.generationConfig={thinkingConfig:{thinkingLevel:nivel}};
+return fetch(BASE+modelo+':streamGenerateContent?alt=sse',{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json','x-goog-api-key':clave},body:JSON.stringify(q)})};
+try{let r=complejo||!rapido?await llamar(FUERTE,complejo?null:'low'):await llamar(rapido,'minimal');
+if(!complejo&&rapido&&(r.status===400||r.status===404)){const otro=await llamar(FUERTE,'low');if(otro.ok)rapido=null;r=otro}
+if(!r.ok){const j=await r.json().catch(()=>({}));return{respuesta:r.status===429?'Llegaste al límite de uso de tu clave (error 429). Espera un rato.':'Gemini respondió error '+r.status+': '+(j.error?.message||j[0]?.error?.message||'sin detalle'),error:true}}
+const t=await leerFlujo(r,ver);
+if(!t)return{respuesta:'Gemini no devolvió texto. Intenta de nuevo.',error:true};
+const o=ordenes(t,!d.imagen);if(!d.auto)historial.push({role:'user',parts:[{text:x}]},{role:'model',parts:[{text:o.respuesta}]});return o}
+catch(e){if(cancelado)return{cancelado:true};return{respuesta:e.name==='AbortError'?'Gemini tardó demasiado. Intenta de nuevo.':'No pude conectar con Gemini. Revisa tu internet.',error:true}}
+finally{clearTimeout(reloj);if(d.auto)cortarAuto=null}}
+async function enviar(x,auto){if(ocupada){if(!auto){pendiente=x;if(cortarAuto)cortarAuto();else burbuja('En cola: '+x,'a')}return}
+const imagen=foto();if(auto&&!imagen)return;ocupada=true;if(!auto){callar();burbuja(x,'u')}const p=burbuja('…');
+const d=await pedir(JSON.stringify({texto:x,imagen:imagen,modo:$('modo').value,auto:!!auto}),t=>{if(t){p.textContent=t;chat.scrollTop=chat.scrollHeight}});
+if(d.cancelado){p.remove();ocupada=false;const y=pendiente;pendiente=null;if(y)enviar(y);return}p.textContent=d.respuesta;
+(d.avisos||[]).forEach(a=>burbuja(a,'a'));if(!x.startsWith('/')&&!(auto&&pendiente))decir(d.respuesta);if(d.error)pararVivo()
+ocupada=false;chat.scrollTop=chat.scrollHeight;if(pendiente){const y=pendiente;pendiente=null;enviar(y)}}
+$('f').onsubmit=async e=>{e.preventDefault();let x=$('t').value.trim();const k=x.match(/^[/]?(?:clave +)?((?:AQ[.]|AIza)[^ ]+)$/i);if(k)x='/clave '+k[1];if(!x)return;$('t').value='';if(x.startsWith('/clave ')){burbuja('/clave ••••','u');const d=await pedir(JSON.stringify({texto:x}));burbuja(d.respuesta);return}enviar(x)};
+const mirar=()=>{if(!document.hidden&&!rec&&!ocupada&&!$('t').value&&!(window.speechSynthesis&&speechSynthesis.speaking))enviar('Describe en una frase lo que ves ahora.',true)};
+$('vivo').onclick=()=>{if(reloj)return pararVivo();$('vivo').textContent='En vivo: sí';mirar();reloj=setInterval(mirar,20000)};
+const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+$('mic').onclick=()=>{if(!R)return burbuja('Este navegador no permite el micrófono. Abre esta página en Chrome.');if(rec)return rec.stop();callar();
+const s=new R();s.lang='es-CO';s.interimResults=true;let dicho='';
+s.onresult=e=>{dicho=Array.from(e.results).map(r=>r[0].transcript).join('');$('t').value=dicho};
+s.onerror=e=>burbuja('Error del micrófono: '+e.error+'. Revisa el permiso en Chrome.');
+s.onend=()=>{rec=null;$('mic').textContent='Hablar';if(dicho.trim()){$('t').value='';enviar(dicho.trim())}};
+try{s.start();rec=s;$('mic').textContent='Escuchando'}catch(e){burbuja('No pude iniciar el micrófono.')}};
+const nueva=!leer('ciel_boveda',null);
+if(nueva){$('ayuda').textContent='Crea tu contraseña (mínimo 8 caracteres). Si la olvidas, tendrás que borrar los datos.';$('c2').hidden=false;$('borrar').hidden=true}
+$('candado').onsubmit=async e=>{e.preventDefault();const c=$('c1').value,aviso=t=>$('ayuda').textContent=t;
+try{const v=leer('ciel_boveda',null);
+if(!v){if(c.length<8)return aviso('Usa al menos 8 caracteres.');if(c!==$('c2').value)return aviso('Las contraseñas no coinciden.');
+sal=crypto.getRandomValues(new Uint8Array(16));llave=await derivar(c,sal);clave=leer('ciel_clave','');recuerdos=leer('ciel_memoria',[]);await cifrar();localStorage.removeItem('ciel_clave');localStorage.removeItem('ciel_memoria')}
+else{sal=bin(v.sal);llave=await derivar(c,sal);const d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bin(v.iv)},llave,bin(v.datos))));clave=d.clave;recuerdos=d.recuerdos}
+$('c1').value=$('c2').value='';$('candado').hidden=true;burbuja(clave?'CIEL en línea.':'CIEL en línea. Pega tu clave de API y toca Enviar.')}
+catch(x){aviso(leer('ciel_boveda',null)?'Contraseña incorrecta.':'No pude crear la contraseña. Abre la página en Chrome por https, fuera de incógnito.')}};
+let seguro=false;$('borrar').onclick=()=>{if(!seguro){seguro=true;$('borrar').textContent='Toca otra vez para borrar clave y recuerdos';return}['ciel_boveda','ciel_clave','ciel_memoria'].forEach(k=>localStorage.removeItem(k));location.reload()};
+$('bloquear').onclick=()=>cola.then(()=>location.reload());
+</script></body></html>
