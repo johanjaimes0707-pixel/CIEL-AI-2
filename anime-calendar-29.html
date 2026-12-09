@@ -1,0 +1,2492 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Anime Calendar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #07070b;
+      --bg-card: #12121a;
+      --bg-elevated: #1a1a26;
+      --border: #2c2c3a;
+      --text: #f2f2f8;
+      --text-muted: #8b8ba0;
+      --accent: #8b6cff;
+      --accent2: #3dd6c3;
+      --accent-soft: rgba(139, 108, 255, 0.2);
+      --success: #3dd68c;
+      --warning: #f5a623;
+      --danger: #ff6b6b;
+      --heart: #ff4d6d;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --avatar-size: 72px;
+      --avatar-radius: 50%;
+      --banner-height: 120px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Outfit', 'Noto Sans JP', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      line-height: 1.4;
+      overflow-x: hidden;
+      overscroll-behavior-x: none;
+      background-image:
+        radial-gradient(ellipse 90% 50% at 10% -20%, rgba(139, 108, 255, 0.22), transparent 50%),
+        radial-gradient(ellipse 70% 40% at 100% 0%, rgba(61, 214, 195, 0.12), transparent 45%),
+        radial-gradient(ellipse 50% 30% at 100% 80%, rgba(255, 77, 109, 0.06), transparent);
+    }
+    body.modal-open, body.setup-open { overflow: hidden; }
+
+    /* SETUP */
+    .setup-overlay {
+      position: fixed; inset: 0; background: var(--bg); z-index: 2000;
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+      opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s;
+    }
+    .setup-overlay.open { opacity: 1; visibility: visible; }
+    .setup-card {
+      width: 100%; max-width: 400px; background: var(--bg-card);
+      border: 1px solid var(--border); border-radius: 20px; padding: 28px 24px 24px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 40px rgba(139,108,255,0.15);
+    }
+    .setup-logo { text-align: center; margin-bottom: 20px; }
+    .setup-logo .icon {
+      width: 56px; height: 56px; background: linear-gradient(135deg, #7c5cff, #3dd68c);
+      border-radius: 16px; display: grid; place-items: center; font-size: 28px;
+      margin: 0 auto 12px; box-shadow: 0 6px 24px rgba(124, 92, 255, 0.4);
+    }
+    .setup-logo h1 { font-size: 1.4rem; font-weight: 700; }
+    .setup-logo h1 span {
+      background: linear-gradient(90deg, #7c5cff, #3dd68c);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .setup-logo p { color: var(--text-muted); font-size: 0.85rem; margin-top: 4px; }
+    .setup-field { margin-bottom: 18px; }
+    .setup-field label {
+      display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted);
+      margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .setup-field select {
+      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--bg-elevated); color: var(--text); font-family: inherit; font-size: 0.95rem;
+      appearance: none; cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238a8a9a' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10l-5 5z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 14px center;
+    }
+    .setup-field select:focus { outline: none; border-color: var(--accent); }
+    .setup-btn {
+      width: 100%; padding: 14px; border: none; border-radius: 12px; background: var(--accent);
+      color: #fff; font-family: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 8px;
+    }
+    .setup-btn:active { filter: brightness(1.1); }
+    .setup-credit { text-align: center; margin-top: 18px; font-size: 0.75rem; color: var(--text-muted); }
+    .setup-credit strong { color: #c4b5ff; }
+
+    /* HEADER */
+    .app-header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(7, 7, 11, 0.85); backdrop-filter: blur(16px) saturate(1.2);
+      -webkit-backdrop-filter: blur(16px) saturate(1.2);
+      border-bottom: 1px solid rgba(139, 108, 255, 0.12); padding: 12px 16px 0;
+    }
+    .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .month-nav { display: flex; align-items: center; gap: 8px; }
+    .month-nav button {
+      width: 36px; height: 36px; border-radius: 50%; border: none; background: var(--bg-elevated);
+      color: var(--text); font-size: 1.1rem; cursor: pointer; display: grid; place-items: center;
+    }
+    .month-nav button:active { background: var(--border); }
+    .month-label { font-size: 1.1rem; font-weight: 600; min-width: 150px; text-align: center; }
+    .header-actions { display: flex; gap: 6px; align-items: center; }
+    .tz-badge {
+      font-size: 0.7rem; color: var(--text-muted); background: var(--bg-elevated);
+      padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border);
+      max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .icon-btn {
+      width: 36px; height: 36px; border-radius: 50%; border: none; background: transparent;
+      color: var(--text-muted); font-size: 1.15rem; cursor: pointer; display: grid; place-items: center;
+    }
+    .icon-btn:active { color: var(--accent); }
+
+    
+    .days-strip { position: relative; z-index: 20; -webkit-overflow-scrolling: touch; }
+    .day-pill { position: relative; z-index: 21; -webkit-tap-highlight-color: rgba(139,108,255,0.3); touch-action: manipulation; }
+    .month-nav button { position: relative; z-index: 22; touch-action: manipulation; }
+
+    .days-strip {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 14px;
+      scrollbar-width: none; scroll-snap-type: x mandatory;
+    }
+    .days-strip::-webkit-scrollbar { display: none; }
+    .day-pill {
+      flex-shrink: 0; width: 52px; padding: 10px 0 8px; border-radius: 28px; border: none;
+      background: transparent; color: var(--text-muted); cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-family: inherit; transition: all 0.2s; scroll-snap-align: center;
+    }
+    .day-pill .num { font-size: 1.15rem; font-weight: 600; line-height: 1.2; }
+    .day-pill .name { font-size: 0.7rem; text-transform: capitalize; opacity: 0.85; }
+    .day-pill.active { background: linear-gradient(145deg, #fff, #e8e0ff); color: #0a0a0c; box-shadow: 0 4px 14px rgba(139,108,255,0.35); }
+    .day-pill.today:not(.active) .num { color: var(--accent); }
+
+    /* MAIN */
+    .main { padding: 16px 12px 80px; min-height: 50vh; }
+    
+
+    .day-info {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 14px; padding: 0 4px;
+    }
+    .day-shift {
+      width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border);
+      background: var(--bg-elevated); color: var(--text); font-size: 1.35rem;
+      cursor: pointer; flex-shrink: 0; touch-action: manipulation;
+      display: grid; place-items: center; line-height: 1;
+    }
+    .day-shift:active { background: var(--accent-soft); border-color: var(--accent); }
+    .day-info-title { flex: 1; min-width: 0; font-size: 0.95rem; font-weight: 500; color: var(--text-muted); }
+    .day-info-count {
+      font-size: 0.8rem; background: var(--accent-soft); color: #c4b5ff;
+      padding: 3px 10px; border-radius: 20px; font-weight: 600;
+    }
+    .swipe-area { position: relative; touch-action: pan-y; overflow: hidden; }
+    .anime-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      transition: transform 0.22s ease, opacity 0.18s;
+    }
+    .anime-grid.sliding-left { transform: translateX(-40px); opacity: 0.4; }
+    .anime-grid.sliding-right { transform: translateX(40px); opacity: 0.4; }
+    .anime-tile {
+      position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 2 / 3;
+      background: var(--bg-card); border: none; padding: 0; cursor: pointer;
+      font-family: inherit; color: inherit; text-align: left;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .anime-tile:hover {
+      box-shadow: 0 8px 24px rgba(139, 108, 255, 0.25);
+    }
+    .anime-tile:active { transform: scale(0.97); }
+    .anime-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tile-overlay {
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 45%, transparent 70%);
+      display: flex; flex-direction: column; justify-content: space-between; padding: 8px;
+    }
+    .tile-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .tile-time {
+      background: rgba(0,0,0,0.65); color: #fff; font-size: 0.72rem; font-weight: 600;
+      padding: 3px 7px; border-radius: 6px;
+    }
+    .tile-ep {
+      background: linear-gradient(135deg, #8b6cff, #5a3fd4); color: #fff; font-size: 0.7rem; font-weight: 700;
+      padding: 3px 7px; border-radius: 6px; min-width: 22px; text-align: center;
+      box-shadow: 0 2px 8px rgba(139,108,255,0.4);
+    }
+    .tile-fav {
+      position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+      font-size: 0.9rem; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6)); display: none;
+    }
+    .anime-tile.is-fav .tile-fav { display: block; }
+    .tile-title {
+      font-size: 0.72rem; font-weight: 600; line-height: 1.25;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden; text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    }
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.5; }
+    .status-box { text-align: center; padding: 80px 20px; color: var(--text-muted); }
+    .spinner {
+      width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin 0.75s linear infinite; margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error {
+      color: var(--danger); background: rgba(255, 107, 107, 0.1);
+      border: 1px solid rgba(255, 107, 107, 0.3); padding: 16px; border-radius: 12px;
+      margin: 20px; text-align: center; font-size: 0.9rem;
+    }
+    .swipe-hint { text-align: center; font-size: 0.75rem; color: var(--text-muted); padding: 12px; opacity: 0.7; }
+    .fav-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 16px; padding: 0 4px;
+    }
+    .fav-header h2 { font-size: 1.2rem; font-weight: 600; }
+
+    /* BOTTOM NAV */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: calc(56px + var(--safe-bottom)); padding-bottom: var(--safe-bottom);
+      background: rgba(14, 14, 18, 0.95); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border); display: flex; justify-content: space-around;
+      align-items: center; z-index: 40;
+    }
+    .nav-item {
+      flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+      background: none; border: none; color: var(--text-muted); font-size: 0.65rem;
+      cursor: pointer; padding: 8px 0; font-family: inherit;
+    }
+    .nav-item.active { color: var(--accent); }
+    .nav-item.active .nav-icon {
+      filter: drop-shadow(0 0 8px rgba(139, 108, 255, 0.6));
+    }
+    .nav-item .nav-icon { font-size: 1.35rem; }
+
+    /* MODAL */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(8px);
+      z-index: 1000; display: flex; align-items: flex-end; justify-content: center;
+      opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s;
+    }
+    .modal-overlay.open { opacity: 1; visibility: visible; }
+    .modal {
+      background: var(--bg-card); border-radius: 20px 20px 0 0; width: 100%; max-width: 560px;
+      max-height: 88vh; overflow-y: auto; transform: translateY(100%);
+      transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1); position: relative;
+    }
+    .modal-overlay.open .modal { transform: translateY(0); }
+    .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 10px auto 0; }
+    .modal-close {
+      position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%;
+      border: none; background: rgba(0,0,0,0.5); color: #fff; font-size: 1.15rem;
+      cursor: pointer; display: grid; place-items: center; z-index: 2;
+    }
+    .modal-banner { width: 100%; height: 140px; object-fit: cover; background: #1a1a22; }
+    .modal-body { padding: 16px 18px 32px; }
+    .modal-header-row {
+      display: flex; gap: 14px; margin-top: -50px; margin-bottom: 14px; align-items: flex-end;
+    }
+    .modal-cover {
+      width: 90px; height: 126px; border-radius: 10px; object-fit: cover;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.5); border: 2px solid var(--bg-card);
+      background: #1a1a22; flex-shrink: 0;
+    }
+    .modal-titles { flex: 1; min-width: 0; padding-bottom: 2px; }
+    .modal-title { font-size: 1.15rem; font-weight: 700; line-height: 1.25; }
+    .modal-title-alt { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+    .modal-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .stat-pill {
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 8px; font-size: 0.78rem;
+    }
+    .stat-pill strong { color: var(--accent); }
+    .stat-pill.score strong { color: var(--warning); }
+    .stat-pill.time strong { color: var(--success); }
+    .modal-section { margin-top: 16px; }
+    .modal-section h3 {
+      font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
+      color: var(--text-muted); margin-bottom: 6px; font-weight: 600;
+    }
+    .modal-synopsis { font-size: 0.88rem; color: #c8c8d4; line-height: 1.55; }
+    .modal-genres { display: flex; flex-wrap: wrap; gap: 6px; }
+    .genre-tag {
+      background: var(--accent-soft); color: #c4b5ff; font-size: 0.72rem;
+      padding: 4px 10px; border-radius: 20px;
+    }
+    
+    .modal-trailer {
+      margin-top: 16px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+      aspect-ratio: 16 / 9;
+      position: relative;
+    }
+    .modal-trailer iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+    .modal-trailer-fallback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      min-height: 160px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+    .modal-platforms {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .platform-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+      font-family: inherit;
+    }
+    .platform-chip:active { border-color: var(--accent); }
+    .platform-chip .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .modal-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+    .modal-actions .btn {
+      flex: 1; min-width: 110px; padding: 12px; border-radius: 10px; border: none;
+      font-family: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+      text-align: center; text-decoration: none; display: flex; align-items: center;
+      justify-content: center; gap: 6px;
+    }
+    .btn-primary { background: linear-gradient(135deg, #8b6cff, #6b4ce0); color: #fff; box-shadow: 0 4px 16px rgba(139,108,255,0.35); }
+    .btn-secondary {
+      background: var(--bg-elevated); color: var(--text); border: 1px solid var(--border) !important;
+    }
+    .btn-fav {
+      background: transparent; border: 1px solid var(--border) !important; color: var(--text);
+    }
+    .btn-fav.is-fav {
+      background: rgba(255, 77, 109, 0.15); border-color: var(--heart) !important; color: var(--heart);
+    }
+    .filters-bar {
+      display: flex; gap: 8px; overflow-x: auto; padding: 0 4px 12px; scrollbar-width: none;
+    }
+    .filters-bar::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0; padding: 6px 14px; border-radius: 20px; font-size: 0.78rem;
+      background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-muted);
+      cursor: pointer; font-family: inherit;
+    }
+    .chip.active { border-color: var(--accent); color: #c4b5ff; background: var(--accent-soft); }
+
+    .settings-panel { padding: 8px 4px; }
+    .settings-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 12px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 10px;
+    }
+    .settings-row .label { font-size: 0.9rem; }
+    .settings-row .value { font-size: 0.85rem; color: var(--text-muted); }
+    .settings-row button {
+      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg-elevated); color: var(--text); font-family: inherit;
+      font-size: 0.85rem; cursor: pointer;
+    }
+    .credit-box {
+      margin-top: 24px; padding: 18px; background: var(--bg-card);
+      border: 1px solid var(--border); border-radius: 14px; text-align: center;
+    }
+    .credit-box .dev-name { font-size: 1.05rem; font-weight: 700; color: #c4b5ff; margin-bottom: 4px; }
+    .credit-box .dev-alias { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px; }
+    .credit-box .dev-note { font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; }
+
+    @media (min-width: 600px) {
+      .anime-grid { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+      .main { max-width: 900px; margin: 0 auto; }
+    }
+    @media (min-width: 900px) {
+      .anime-grid { grid-template-columns: repeat(5, 1fr); }
+    }
+
+    /* Profile in settings */
+    .profile-card {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      margin-bottom: 18px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.35), 0 0 0 1px rgba(139,108,255,0.08);
+    }
+    .profile-banner, .profile-banner-placeholder {
+      width: 100%;
+      height: var(--banner-height);
+      object-fit: cover;
+      display: block;
+      transition: height 0.25s ease;
+    }
+    .profile-banner-placeholder {
+      background: linear-gradient(135deg, #4a2d8a 0%, #1a3a5c 50%, #2a1a4a 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255,255,255,0.5);
+      font-size: 0.85rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+    .profile-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 14px;
+      padding: 0 16px 12px;
+      margin-top: calc(var(--avatar-size) / -2);
+      position: relative;
+    }
+    .profile-avatar-wrap { position: relative; flex-shrink: 0; }
+    .profile-avatar, .profile-avatar-placeholder {
+      width: var(--avatar-size);
+      height: var(--avatar-size);
+      border-radius: var(--avatar-radius);
+      object-fit: cover;
+      border: 3px solid var(--bg-card);
+      background: linear-gradient(145deg, #2a2a3a, #1a1a28);
+      display: block;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      transition: width 0.25s, height 0.25s, border-radius 0.25s;
+    }
+    .profile-avatar-placeholder {
+      display: grid;
+      place-items: center;
+      font-size: calc(var(--avatar-size) * 0.4);
+      color: var(--text-muted);
+    }
+    .profile-info {
+      flex: 1;
+      padding-bottom: 6px;
+      min-width: 0;
+    }
+    .profile-name {
+      font-weight: 700;
+      font-size: 1.1rem;
+      background: linear-gradient(90deg, #fff, #c4b5ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .profile-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .profile-actions {
+      display: flex;
+      gap: 8px;
+      padding: 0 14px 12px;
+      flex-wrap: wrap;
+    }
+    .profile-actions label.btn-file,
+    .profile-actions button {
+      flex: 1;
+      min-width: 110px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--bg-elevated), #15151f);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .profile-actions label.btn-file:active,
+    .profile-actions button:active {
+      transform: scale(0.98);
+      border-color: var(--accent);
+    }
+    .profile-actions input[type=file] { display: none; }
+
+    .style-controls {
+      padding: 0 14px 14px;
+      display: grid;
+      gap: 12px;
+    }
+    .style-group label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+    .style-options {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .style-opt {
+      flex: 1;
+      min-width: 64px;
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .style-opt.active {
+      border-color: var(--accent);
+      color: #e0d4ff;
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 1px rgba(139,108,255,0.25);
+    }
+
+    .settings-select {
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+    .settings-block {
+      padding: 14px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    .settings-block .label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+
+    .crop-stage { z-index: 1; }
+    .crop-footer { position: relative; z-index: 5; }
+    .crop-header { position: relative; z-index: 5; }
+    .crop-hint { position: relative; z-index: 5; }
+    /* ===== IMAGE CROPPER ===== */
+    .crop-overlay {
+      position: fixed; inset: 0; z-index: 3000;
+      background: #0a0a0c;
+      display: flex; flex-direction: column;
+      opacity: 0; visibility: hidden;
+      transition: opacity 0.25s, visibility 0.25s;
+    }
+    .crop-overlay.open { opacity: 1; visibility: visible; }
+    .crop-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+    }
+    .crop-header h2 { font-size: 1.05rem; font-weight: 600; }
+    .crop-stage {
+      flex: 1; position: relative; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      background: #111;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      cursor: grab;
+    }
+    .crop-stage:active { cursor: grabbing; }
+    .crop-stage img {
+      position: absolute;
+      transform-origin: center center;
+      user-select: none;
+      -webkit-user-drag: none;
+      max-width: none;
+      pointer-events: none;
+    }
+    .crop-mask {
+      position: absolute;
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.65);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .crop-mask.circle {
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.85);
+    }
+    .crop-mask.rect {
+      border-radius: 8px;
+      border: 2px solid rgba(255,255,255,0.85);
+    }
+    .crop-hint {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding: 8px 16px 0;
+    }
+    .crop-controls {
+      padding: 12px 20px 8px;
+    }
+    .crop-controls label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .crop-controls input[type=range] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    .crop-footer {
+      display: flex; gap: 10px;
+      padding: 12px 16px calc(16px + var(--safe-bottom));
+      border-top: 1px solid var(--border);
+    }
+    .crop-footer button {
+      flex: 1; padding: 14px;
+      border-radius: 12px; border: none;
+      font-family: inherit; font-size: 0.95rem; font-weight: 600;
+      cursor: pointer;
+    }
+    .crop-cancel {
+      background: var(--bg-elevated); color: var(--text);
+      border: 1px solid var(--border) !important;
+    }
+    .crop-save {
+      background: linear-gradient(135deg, #8b6cff, #6b4ce0);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(139,108,255,0.35);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="setup-overlay" id="setupOverlay">
+    <div class="setup-card">
+      <div class="setup-logo">
+        <div class="icon">📅</div>
+        <h1>Anime <span>Calendar</span></h1>
+        <p id="setupSubtitle">Configura tu país e idioma</p>
+      </div>
+      <div class="setup-field">
+        <label id="labelCountry">País / Zona horaria</label>
+        <select id="selectCountry">
+          <optgroup label="Latinoamérica">
+            <option value="America/Mexico_City">México</option>
+            <option value="America/Bogota">Colombia</option>
+            <option value="America/Argentina/Buenos_Aires">Argentina</option>
+            <option value="America/Santiago">Chile</option>
+            <option value="America/Lima">Perú</option>
+            <option value="America/Caracas">Venezuela</option>
+            <option value="America/Guayaquil">Ecuador</option>
+            <option value="America/La_Paz">Bolivia</option>
+            <option value="America/Asuncion">Paraguay</option>
+            <option value="America/Montevideo">Uruguay</option>
+            <option value="America/Costa_Rica">Costa Rica</option>
+            <option value="America/Panama">Panamá</option>
+            <option value="America/Guatemala">Guatemala</option>
+            <option value="America/Tegucigalpa">Honduras</option>
+            <option value="America/El_Salvador">El Salvador</option>
+            <option value="America/Managua">Nicaragua</option>
+            <option value="America/Santo_Domingo">República Dominicana</option>
+            <option value="America/Havana">Cuba</option>
+            <option value="America/Puerto_Rico">Puerto Rico</option>
+          </optgroup>
+          <optgroup label="Otros">
+            <option value="America/New_York">Estados Unidos (Este)</option>
+            <option value="America/Chicago">Estados Unidos (Centro)</option>
+            <option value="America/Denver">Estados Unidos (Montaña)</option>
+            <option value="America/Los_Angeles">Estados Unidos (Pacífico)</option>
+            <option value="Europe/Madrid">España</option>
+            <option value="America/Sao_Paulo">Brasil (São Paulo)</option>
+            <option value="Asia/Tokyo">Japón</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="setup-field">
+        <label id="labelLanguage">Idioma</label>
+        <select id="selectLanguage">
+          <option value="es">Español</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <button type="button" class="setup-btn" id="btnSaveSetup">Continuar</button>
+      <div class="setup-credit">
+        Desarrollado por <strong>Johan Sanchez</strong> (Arxzen)
+      </div>
+    </div>
+  </div>
+
+  <header class="app-header" id="appHeader">
+    <div class="header-top">
+      <div class="month-nav">
+        <button type="button" id="btnPrevMonth">‹</button>
+        <div class="month-label" id="monthLabel">—</div>
+        <button type="button" id="btnNextMonth">›</button>
+      </div>
+      <div class="header-actions">
+        <span class="tz-badge" id="tzBadge">—</span>
+        <button type="button" class="icon-btn" id="btnToday" title="Hoy">⊙</button>
+      </div>
+    </div>
+    <div class="days-strip" id="daysStrip"></div>
+  </header>
+
+  <main class="main">
+    <div id="tabCalendar">
+      <div class="filters-bar" id="filters">
+        <button class="chip active" data-filter="all">Todos</button>
+        <button class="chip" data-filter="tv">TV</button>
+        <button class="chip" data-filter="movie">Películas</button>
+        <button class="chip" data-filter="ova">OVA / ONA</button>
+        <button class="chip" data-filter="no-adult">Sin +18</button>
+      </div>
+      <div class="day-info">
+        <button type="button" class="day-shift" id="btnPrevDay" aria-label="Día anterior">‹</button>
+        <div class="day-info-title" id="dayInfoTitle">Cargando...</div>
+        <div class="day-info-count" id="dayInfoCount">—</div>
+        <button type="button" class="day-shift" id="btnNextDay" aria-label="Día siguiente">›</button>
+      </div>
+      <div class="swipe-area" id="swipeArea">
+        <div id="content">
+          <div class="status-box">
+            <div class="spinner"></div>
+            <p id="loadingText">Cargando anime...</p>
+          </div>
+        </div>
+      </div>
+      <p class="swipe-hint" id="swipeHint">← Desliza para cambiar de día →</p>
+    </div>
+
+    <div id="tabFavorites" style="display:none">
+      <div class="fav-header">
+        <h2 id="favTitle">Favoritos</h2>
+        <span class="day-info-count" id="favCount">0</span>
+      </div>
+      <div id="favContent">
+        <div class="empty-state">
+          <div class="icon">♥</div>
+          <p id="favEmpty">Aún no tienes favoritos.<br>Toca un anime y agrégalo.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="tabSettings" style="display:none">
+      <div class="settings-panel">
+        <!-- Profile -->
+        <div class="profile-card">
+          <div id="profileBannerBox">
+            <div class="profile-banner-placeholder" id="bannerPlaceholder">Banner</div>
+          </div>
+          <div class="profile-row">
+            <div class="profile-avatar-wrap" id="avatarBox">
+              <div class="profile-avatar-placeholder" id="avatarPlaceholder">👤</div>
+            </div>
+            <div class="profile-info">
+              <div class="profile-name" id="profileName">Usuario</div>
+              <div class="profile-sub" id="profileSub">Anime Calendar</div>
+            </div>
+          </div>
+          <div class="profile-actions">
+            <label class="btn-file">
+              📷 Foto de perfil
+              <input type="file" id="inputAvatar" accept="image/*">
+            </label>
+            <label class="btn-file">
+              🖼️ Banner
+              <input type="file" id="inputBanner" accept="image/*">
+            </label>
+            <button type="button" id="btnClearProfile">Quitar fotos</button>
+          </div>
+
+          <div class="style-controls">
+            <div class="style-group">
+              <label id="labelAvatarShape">Forma de la foto</label>
+              <div class="style-options" id="avatarShapeOpts">
+                <button type="button" class="style-opt" data-shape="circle">Círculo</button>
+                <button type="button" class="style-opt" data-shape="rounded">Redondeada</button>
+                <button type="button" class="style-opt" data-shape="square">Cuadrada</button>
+              </div>
+            </div>
+            <div class="style-group">
+              <label id="labelAvatarSize">Tamaño de la foto</label>
+              <div class="style-options" id="avatarSizeOpts">
+                <button type="button" class="style-opt" data-size="56px">Chica</button>
+                <button type="button" class="style-opt" data-size="72px">Media</button>
+                <button type="button" class="style-opt" data-size="96px">Grande</button>
+              </div>
+            </div>
+            <div class="style-group">
+              <label id="labelBannerHeight">Altura del banner</label>
+              <div class="style-options" id="bannerHeightOpts">
+                <button type="button" class="style-opt" data-h="80px">Bajo</button>
+                <button type="button" class="style-opt" data-h="120px">Medio</button>
+                <button type="button" class="style-opt" data-h="160px">Alto</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-block">
+          <div class="label" id="setCountryLabel">País / Zona horaria</div>
+          <select class="settings-select" id="settingsCountry">
+            <optgroup label="Latinoamérica">
+              <option value="America/Mexico_City">México</option>
+              <option value="America/Bogota">Colombia</option>
+              <option value="America/Argentina/Buenos_Aires">Argentina</option>
+              <option value="America/Santiago">Chile</option>
+              <option value="America/Lima">Perú</option>
+              <option value="America/Caracas">Venezuela</option>
+              <option value="America/Guayaquil">Ecuador</option>
+              <option value="America/La_Paz">Bolivia</option>
+              <option value="America/Asuncion">Paraguay</option>
+              <option value="America/Montevideo">Uruguay</option>
+              <option value="America/Costa_Rica">Costa Rica</option>
+              <option value="America/Panama">Panamá</option>
+              <option value="America/Guatemala">Guatemala</option>
+              <option value="America/Tegucigalpa">Honduras</option>
+              <option value="America/El_Salvador">El Salvador</option>
+              <option value="America/Managua">Nicaragua</option>
+              <option value="America/Santo_Domingo">República Dominicana</option>
+              <option value="America/Havana">Cuba</option>
+              <option value="America/Puerto_Rico">Puerto Rico</option>
+            </optgroup>
+            <optgroup label="Otros">
+              <option value="America/New_York">Estados Unidos (Este)</option>
+              <option value="America/Chicago">Estados Unidos (Centro)</option>
+              <option value="America/Denver">Estados Unidos (Montaña)</option>
+              <option value="America/Los_Angeles">Estados Unidos (Pacífico)</option>
+              <option value="Europe/Madrid">España</option>
+              <option value="America/Sao_Paulo">Brasil (São Paulo)</option>
+              <option value="Asia/Tokyo">Japón</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <div class="settings-block">
+          <div class="label" id="setLangLabel">Idioma</div>
+          <select class="settings-select" id="settingsLang">
+            <option value="es">Español</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+
+
+        <div class="settings-block">
+          <div class="label" id="setNotifyLabel">Notificaciones</div>
+          <p style="font-size:0.82rem;color:var(--text-muted);margin:6px 0 10px" id="setNotifyHint">
+            Avisos cuando un favorito esté por emitirse (con la app abierta o en segundo plano reciente).
+          </p>
+          <button type="button" id="btnToggleNotify" class="style-opt" style="width:100%;padding:12px">Activar notificaciones</button>
+        </div>
+
+        <div class="settings-row">
+          <div>
+            <div class="label" id="setClearLabel">Favoritos</div>
+            <div class="value" id="setClearValue">—</div>
+          </div>
+          <button type="button" id="btnClearFavs">Borrar todos</button>
+        </div>
+
+        <div class="credit-box">
+          <div class="dev-name">Johan Sanchez</div>
+          <div class="dev-alias">Arxzen</div>
+          <div class="dev-note" id="creditNote">
+            Desarrollador de Anime Calendar.<br>
+            Datos de emisión cortesía de AniList.
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-tab="calendar" id="navCalendar">
+      <span class="nav-icon">📅</span>
+      <span id="navCalLabel">Calendario</span>
+    </button>
+    <button class="nav-item" data-tab="favorites" id="navFavorites">
+      <span class="nav-icon">♥</span>
+      <span id="navFavLabel">Favoritos</span>
+    </button>
+    <button class="nav-item" data-tab="settings" id="navSettings">
+      <span class="nav-icon">⚙</span>
+      <span id="navSetLabel">Ajustes</span>
+    </button>
+  </nav>
+
+  <div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true">
+    <div class="modal" id="modal">
+      <div class="modal-handle"></div>
+      <button class="modal-close" id="modalClose">×</button>
+      <div id="modalContent">
+        <div class="status-box" style="padding:40px">
+          <div class="spinner"></div>
+          <p>Cargando...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- Image cropper -->
+  <div class="crop-overlay" id="cropOverlay">
+    <div class="crop-header">
+      <h2 id="cropTitle">Recortar</h2>
+    </div>
+    <p class="crop-hint" id="cropHint">Usa dos dedos para zoom · arrastra para mover</p>
+    <div class="crop-stage" id="cropStage">
+      <img id="cropImg" alt="">
+      <div class="crop-mask circle" id="cropMask"></div>
+    </div>
+    <div class="crop-footer">
+      <button type="button" class="crop-cancel" id="cropCancel">Cancelar</button>
+      <button type="button" class="crop-save" id="cropSave">Guardar</button>
+    </div>
+  </div>
+
+  <script>
+    const ANILIST_URL = 'https://graphql.anilist.co';
+    const STORAGE_KEY = 'animeCalendar_prefs_v1';
+    const FAV_KEY = 'animeCalendar_favs_v1';
+
+    const COUNTRY_NAMES = {
+      'America/Mexico_City': 'México',
+      'America/Bogota': 'Colombia',
+      'America/Argentina/Buenos_Aires': 'Argentina',
+      'America/Santiago': 'Chile',
+      'America/Lima': 'Perú',
+      'America/Caracas': 'Venezuela',
+      'America/Guayaquil': 'Ecuador',
+      'America/La_Paz': 'Bolivia',
+      'America/Asuncion': 'Paraguay',
+      'America/Montevideo': 'Uruguay',
+      'America/Costa_Rica': 'Costa Rica',
+      'America/Panama': 'Panamá',
+      'America/Guatemala': 'Guatemala',
+      'America/Tegucigalpa': 'Honduras',
+      'America/El_Salvador': 'El Salvador',
+      'America/Managua': 'Nicaragua',
+      'America/Santo_Domingo': 'Rep. Dominicana',
+      'America/Havana': 'Cuba',
+      'America/Puerto_Rico': 'Puerto Rico',
+      'America/New_York': 'EE.UU. (Este)',
+      'America/Chicago': 'EE.UU. (Centro)',
+      'America/Denver': 'EE.UU. (Montaña)',
+      'America/Los_Angeles': 'EE.UU. (Pacífico)',
+      'Europe/Madrid': 'España',
+      'America/Sao_Paulo': 'Brasil',
+      'Asia/Tokyo': 'Japón'
+    };
+
+    const I18N = {
+      es: {
+        setupSubtitle: 'Configura tu país e idioma',
+        labelCountry: 'País / Zona horaria',
+        labelLanguage: 'Idioma',
+        btnContinue: 'Continuar',
+        loading: 'Cargando anime...',
+        swipeHint: '← Desliza para cambiar de día →',
+        all: 'Todos', tv: 'TV', movies: 'Películas', ova: 'OVA / ONA', noAdult: 'Sin +18',
+        noAiring: 'No hay emisiones este día',
+        favorites: 'Favoritos',
+        favEmpty: 'Aún no tienes favoritos.\nToca un anime y agrégalo.',
+        calendar: 'Calendario',
+        settings: 'Ajustes',
+        country: 'País / Zona',
+        language: 'Idioma',
+        clearFavs: 'Favoritos',
+        change: 'Cambiar',
+        clearAll: 'Borrar todos',
+        creditNote: 'Desarrollador de Anime Calendar.\nDatos de emisión cortesía de AniList.',
+        today: 'Hoy',
+        addFav: 'Favorito',
+        removeFav: 'Quitar',
+        close: 'Cerrar',
+        genres: 'Géneros',
+        synopsis: 'Sinopsis',
+        trailer: 'Trailer',
+        whereToWatch: 'Dónde verlo',
+        noTrailer: 'Sin trailer disponible',
+        noPlatforms: 'Sin plataformas listadas en AniList',
+        studio: 'Estudio',
+        noSynopsis: 'Sin sinopsis disponible.',
+        cleared: 'Favoritos borrados'
+      },
+      en: {
+        setupSubtitle: 'Set your country and language',
+        labelCountry: 'Country / Timezone',
+        labelLanguage: 'Language',
+        btnContinue: 'Continue',
+        loading: 'Loading anime...',
+        swipeHint: '← Swipe to change day →',
+        all: 'All', tv: 'TV', movies: 'Movies', ova: 'OVA / ONA', noAdult: 'No +18',
+        noAiring: 'No airings this day',
+        favorites: 'Favorites',
+        favEmpty: 'No favorites yet.\nTap an anime and add it.',
+        calendar: 'Calendar',
+        settings: 'Settings',
+        country: 'Country / Zone',
+        language: 'Language',
+        clearFavs: 'Favorites',
+        change: 'Change',
+        clearAll: 'Clear all',
+        creditNote: 'Developer of Anime Calendar.\nAiring data courtesy of AniList.',
+        today: 'Today',
+        addFav: 'Favorite',
+        removeFav: 'Remove',
+        close: 'Close',
+        genres: 'Genres',
+        synopsis: 'Synopsis',
+        trailer: 'Trailer',
+        whereToWatch: 'Where to watch',
+        noTrailer: 'No trailer available',
+        noPlatforms: 'No platforms listed on AniList',
+        studio: 'Studio',
+        noSynopsis: 'No synopsis available.',
+        cleared: 'Favorites cleared'
+      }
+    };
+
+    let prefs = { timezone: 'America/Mexico_City', lang: 'es', setupDone: false, avatar: null, banner: null, displayName: 'Usuario', avatarShape: 'circle', avatarSize: '72px', bannerHeight: '120px', notifications: false };
+    let favorites = {};
+    let selectedDate = dateFromYMD(formatDateInTZ(new Date()));
+    let allSchedules = [];
+    let fetchedRange = null;
+    let currentFilter = 'all';
+    let notifiedKeys = {};
+    try { notifiedKeys = JSON.parse(localStorage.getItem('anime_cal_notified') || '{}') || {}; } catch (e) { notifiedKeys = {}; }
+    let detailCache = {};
+    let currentTab = 'calendar';
+    let touchStartX = 0, touchStartY = 0, isSwiping = false;
+
+    function t(key) { return (I18N[prefs.lang] || I18N.es)[key] || key; }
+
+    function formatDateInTZ(date) {
+      var parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: prefs.timezone, year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(date);
+      var y = parts.find(function(p) { return p.type === 'year'; }).value;
+      var m = parts.find(function(p) { return p.type === 'month'; }).value;
+      var d = parts.find(function(p) { return p.type === 'day'; }).value;
+      return y + '-' + m + '-' + d;
+    }
+
+    // Approximate UTC Date for YYYY-MM-DD noon in the selected timezone (stable day anchor)
+    function dateFromYMD(ymd) {
+      var p = ymd.split('-');
+      // Use midday UTC so most TZ still map to the same calendar day
+      return new Date(Date.UTC(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10), 12, 0, 0));
+    }
+
+    function todayYMD() {
+      return formatDateInTZ(new Date());
+    }
+
+    function startOfDay(d) {
+      // Anchor to calendar day in user timezone
+      return dateFromYMD(formatDateInTZ(d));
+    }
+
+    function addDays(date, n) {
+      // Shift by calendar days using YMD in user TZ
+      var ymd = formatDateInTZ(date);
+      var base = dateFromYMD(ymd);
+      var shifted = new Date(base.getTime() + n * 86400000);
+      return dateFromYMD(formatDateInTZ(shifted));
+    }
+
+    function isSameDay(a, b) {
+      return formatDateInTZ(a) === formatDateInTZ(b);
+    }
+
+    function formatTime(ts) {
+      return new Date(ts * 1000).toLocaleTimeString(prefs.lang === 'en' ? 'en-US' : 'es-ES', {
+        hour: '2-digit', minute: '2-digit', timeZone: prefs.timezone
+      });
+    }
+    function formatDateTime(ts) {
+      return new Date(ts * 1000).toLocaleString(prefs.lang === 'en' ? 'en-US' : 'es-ES', {
+        weekday: 'long', day: 'numeric', month: 'short',
+        hour: '2-digit', minute: '2-digit', timeZone: prefs.timezone
+      });
+    }
+    
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function getTitle(media) {
+      return (media.title && (media.title.english || media.title.romaji || media.title.native)) || '—';
+    }
+    function getAltTitle(media) {
+      const main = getTitle(media);
+      const list = [media.title && media.title.romaji, media.title && media.title.english, media.title && media.title.native].filter(Boolean);
+      return list.find(x => x !== main) || '';
+    }
+    function monthLabel(date) {
+      const s = date.toLocaleDateString(prefs.lang === 'en' ? 'en-US' : 'es-ES', {
+        month: 'long', year: 'numeric', timeZone: prefs.timezone
+      });
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) prefs = Object.assign({}, prefs, JSON.parse(raw));
+      } catch (e) {}
+    }
+    function savePrefs() { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); }
+    function loadFavs() {
+      try {
+        const raw = localStorage.getItem(FAV_KEY);
+        if (raw) favorites = JSON.parse(raw);
+      } catch (e) { favorites = {}; }
+    }
+    function saveFavs() { localStorage.setItem(FAV_KEY, JSON.stringify(favorites)); }
+    function isFav(id) { return !!favorites[id]; }
+    function toggleFav(media) {
+      const id = media.id;
+      if (favorites[id]) delete favorites[id];
+      else {
+        favorites[id] = {
+          id: id,
+          title: getTitle(media),
+          cover: (media.coverImage && (media.coverImage.large || media.coverImage.medium)) || '',
+          siteUrl: media.siteUrl || ('https://anilist.co/anime/' + id),
+          addedAt: Date.now()
+        };
+      }
+      saveFavs();
+      return !!favorites[id];
+    }
+
+    
+    // AniList API with retry on rate-limit (429)
+    async function sleep(ms) {
+      return new Promise(function(r) { setTimeout(r, ms); });
+    }
+
+    async function anilistRequest(query, variables) {
+      var body = JSON.stringify({ query: query, variables: variables || {} });
+      var lastErr = null;
+      for (var attempt = 0; attempt < 4; attempt++) {
+        var controller = new AbortController();
+        var timer = setTimeout(function() { controller.abort(); }, 25000);
+        try {
+          var res = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: body,
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (res.status === 429) {
+            var wait = 2000 * (attempt + 1);
+            var ra = res.headers.get('Retry-After');
+            if (ra) wait = Math.max(wait, parseInt(ra, 10) * 1000 || wait);
+            await sleep(wait);
+            lastErr = new Error('HTTP 429');
+            continue;
+          }
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          var json = await res.json();
+          if (json.errors) throw new Error(json.errors[0].message || 'API error');
+          if (!json.data) throw new Error('Respuesta vacía');
+          return json;
+        } catch (err) {
+          clearTimeout(timer);
+          if (err.name === 'AbortError') lastErr = new Error('Tiempo de espera agotado');
+          else lastErr = err;
+          if (String(err.message || '').indexOf('429') >= 0) {
+            await sleep(2000 * (attempt + 1));
+            continue;
+          }
+          // network blip: one retry
+          if (attempt < 1) { await sleep(800); continue; }
+          throw lastErr;
+        }
+      }
+      throw lastErr || new Error('HTTP 429');
+    }
+
+    async function fetchAiringSchedules(startDate, endDate) {
+      var airingAt_greater = Math.floor(startDate.getTime() / 1000) - 3600;
+      var airingAt_lesser = Math.floor(endDate.getTime() / 1000) + 3600;
+      var cacheKey = 'anime_cal_sched_' + airingAt_greater + '_' + airingAt_lesser;
+      try {
+        var cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          var parsed = JSON.parse(cached);
+          if (parsed && parsed.ts && Date.now() - parsed.ts < 30 * 60 * 1000 && Array.isArray(parsed.data)) {
+            return parsed.data;
+          }
+        }
+      } catch (e) {}
+
+      var query = 'query ($page: Int, $perPage: Int, $airingAt_greater: Int, $airingAt_lesser: Int) { Page(page: $page, perPage: $perPage) { pageInfo { hasNextPage } airingSchedules(airingAt_greater: $airingAt_greater, airingAt_lesser: $airingAt_lesser, sort: TIME) { airingAt episode media { id title { romaji english native } coverImage { large medium } averageScore format status episodes siteUrl isAdult genres } } } }';
+      var page = 1, hasNext = true, results = [];
+      // Fewer pages to avoid 429; perPage max useful is 50
+      while (hasNext && page <= 6) {
+        var json = await anilistRequest(query, {
+          page: page, perPage: 50,
+          airingAt_greater: airingAt_greater,
+          airingAt_lesser: airingAt_lesser
+        });
+        results.push.apply(results, json.data.Page.airingSchedules);
+        hasNext = json.data.Page.pageInfo.hasNextPage;
+        page++;
+        // small gap between pages to respect rate limits
+        if (hasNext && page <= 6) await sleep(350);
+      }
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: results }));
+        // cleanup old cache keys
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf('anime_cal_sched_') === 0 && k !== cacheKey) {
+            try {
+              var old = JSON.parse(localStorage.getItem(k));
+              if (!old || !old.ts || Date.now() - old.ts > 2 * 60 * 60 * 1000) localStorage.removeItem(k);
+            } catch (e2) { localStorage.removeItem(k); }
+          }
+        }
+      } catch (e) {}
+      return results;
+    }
+
+async function fetchMediaDetails(id) {
+      if (detailCache[id] && detailCache[id]._full && detailCache[id].trailer !== undefined) {
+        return detailCache[id];
+      }
+      var query = 'query ($id: Int) { Media(id: $id, type: ANIME) { id title { romaji english native } description(asHtml: false) coverImage { large extraLarge } bannerImage averageScore meanScore format status episodes duration season seasonYear genres studios(isMain: true) { nodes { name } } nextAiringEpisode { airingAt episode } siteUrl isAdult trailer { id site thumbnail } externalLinks { site url type color } } }';
+      var json = await anilistRequest(query, { id: parseInt(id, 10) });
+      if (!json || !json.data || !json.data.Media) throw new Error('Sin datos del anime');
+      var media = json.data.Media;
+      // If trailer missing, try a second lightweight query (some edge cases)
+      if (!media.trailer) {
+        try {
+          var q2 = 'query ($id: Int) { Media(id: $id, type: ANIME) { trailer { id site thumbnail } } }';
+          var j2 = await anilistRequest(q2, { id: parseInt(id, 10) });
+          if (j2 && j2.data && j2.data.Media && j2.data.Media.trailer) {
+            media.trailer = j2.data.Media.trailer;
+          }
+        } catch (e) {}
+      }
+      media._full = true;
+      detailCache[id] = media;
+      return media;
+    }
+
+async function ensureData(force) {
+      var needSY = formatDateInTZ(addDays(selectedDate, -1));
+      var needEY = formatDateInTZ(addDays(selectedDate, 1));
+      if (!force && fetchedRange && fetchedRange.startYMD <= needSY && fetchedRange.endYMD >= needEY) {
+        return;
+      }
+      var fetchStart = addDays(selectedDate, -3);
+      var fetchEnd = addDays(selectedDate, 21);
+      var content = document.getElementById('content');
+      var hadData = allSchedules && allSchedules.length > 0;
+      // Only show blocking loader if we have nothing to show yet
+      if (!hadData && content) {
+        content.innerHTML = '<div class="status-box"><div class="spinner"></div><p>' + t('loading') + '</p></div>';
+      }
+      try {
+        var data = await fetchAiringSchedules(fetchStart, fetchEnd);
+        allSchedules = data || [];
+        fetchedRange = {
+          start: fetchStart,
+          end: fetchEnd,
+          startYMD: formatDateInTZ(fetchStart),
+          endYMD: formatDateInTZ(fetchEnd)
+        };
+      } catch (err) {
+        if (hadData) {
+          // keep existing data, soft warn
+          console.warn('fetch failed, keeping cache', err);
+          return;
+        }
+        var msg = err && err.message ? err.message : 'Error de conexión';
+        if (String(msg).indexOf('429') >= 0) {
+          msg = prefs.lang === 'en'
+            ? 'AniList is rate-limiting requests. Wait ~30s and tap Retry.'
+            : 'AniList está limitando las peticiones. Espera ~30s y pulsa Reintentar.';
+        }
+        if (content) {
+          content.innerHTML = '<div class="error"><strong>Error</strong><br>' + msg +
+            '<br><br><button type="button" id="btnRetryFetch" style="margin-top:10px;padding:10px 18px;border-radius:10px;border:none;background:#8b6cff;color:#fff;font-family:inherit;font-weight:600">Reintentar</button></div>';
+          var btn = document.getElementById('btnRetryFetch');
+          if (btn) btn.onclick = function() { fetchedRange = null; refresh(true); };
+        }
+        throw err;
+      }
+    }
+
+    function applyFilter(list) {
+      return list.filter(function(s) {
+        var format = (s.media.format || '').toUpperCase();
+        if (currentFilter === 'tv') return format === 'TV' || format === 'TV_SHORT';
+        if (currentFilter === 'movie') return format === 'MOVIE';
+        if (currentFilter === 'ova') return ['OVA', 'ONA', 'SPECIAL'].indexOf(format) >= 0;
+        if (currentFilter === 'no-adult') return !s.media.isAdult;
+        return true;
+      });
+    }
+
+    function airsOnSelectedDay(airingAt) {
+      var airDate = new Date(airingAt * 1000);
+      return formatDateInTZ(airDate) === formatDateInTZ(selectedDate);
+    }
+
+    function countForDay(ymd, list) {
+      return list.filter(function(s) {
+        return formatDateInTZ(new Date(s.airingAt * 1000)) === ymd;
+      }).length;
+    }
+
+    function renderDaysStrip() {
+      var strip = document.getElementById('daysStrip');
+      var today = startOfDay(new Date());
+      var start = addDays(selectedDate, -7);
+      var html = '';
+      var locale = prefs.lang === 'en' ? 'en-US' : 'es-ES';
+      for (var i = 0; i < 28; i++) {
+        var d = addDays(start, i);
+        var isActive = isSameDay(d, selectedDate);
+        var isToday = isSameDay(d, today);
+        var name = d.toLocaleDateString(locale, { weekday: 'short', timeZone: prefs.timezone }).replace('.', '');
+        var num = parseInt(new Intl.DateTimeFormat('en-US', { day: 'numeric', timeZone: prefs.timezone }).format(d), 10);
+        html += '<button type="button" class="day-pill ' + (isActive ? 'active' : '') + ' ' + (isToday ? 'today' : '') + '" data-ymd="' + formatDateInTZ(d) + '">' +
+          '<span class="num">' + num + '</span><span class="name">' + name + '</span></button>';
+      }
+      strip.innerHTML = html;
+      var active = strip.querySelector('.day-pill.active');
+      if (active) {
+        setTimeout(function() {
+          active.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+        }, 50);
+      }
+    }
+
+    function renderGrid() {
+      var filtered = applyFilter(allSchedules);
+      var dayItems = filtered.filter(function(s) { return airsOnSelectedDay(s.airingAt); }).sort(function(a, b) { return a.airingAt - b.airingAt; });
+      var today = startOfDay(new Date());
+      var isToday = isSameDay(selectedDate, today);
+      var locale = prefs.lang === 'en' ? 'en-US' : 'es-ES';
+      var dayName = selectedDate.toLocaleDateString(locale, {
+        weekday: 'long', day: 'numeric', month: 'long', timeZone: prefs.timezone
+      });
+      document.getElementById('dayInfoTitle').textContent =
+        isToday ? (t('today') + ' · ' + dayName) : (dayName.charAt(0).toUpperCase() + dayName.slice(1));
+      document.getElementById('dayInfoCount').textContent = dayItems.length + ' anime';
+      document.getElementById('monthLabel').textContent = monthLabel(selectedDate);
+      document.getElementById('tzBadge').textContent = COUNTRY_NAMES[prefs.timezone] || prefs.timezone.split('/').pop();
+
+      var content = document.getElementById('content');
+      if (dayItems.length === 0) {
+        content.innerHTML = '<div class="empty-state"><div class="icon">📺</div><p>' + t('noAiring') + '</p></div>';
+        return;
+      }
+      var html = '<div class="anime-grid" id="animeGrid">';
+      dayItems.forEach(function(s) {
+        var media = s.media;
+        var title = getTitle(media);
+        var cover = (media.coverImage && (media.coverImage.large || media.coverImage.medium)) || '';
+        var time = formatTime(s.airingAt);
+        var favClass = isFav(media.id) ? ' is-fav' : '';
+        html += '<button type="button" class="anime-tile' + favClass + '" data-id="' + media.id + '" data-episode="' + s.episode + '" data-airing="' + s.airingAt + '">' +
+          '<img src="' + cover + '" alt="" loading="lazy" onerror="this.style.opacity=0.3">' +
+          '<div class="tile-overlay">' +
+            '<div class="tile-top"><span class="tile-time">' + time + '</span><span class="tile-ep">' + s.episode + '</span></div>' +
+            '<span class="tile-fav">♥</span>' +
+            '<div class="tile-title">' + title + '</div>' +
+          '</div></button>';
+      });
+      html += '</div>';
+      content.innerHTML = html;
+      }
+
+
+    function renderFavorites() {
+      var list = Object.values(favorites).sort(function(a, b) { return b.addedAt - a.addedAt; });
+      document.getElementById('favCount').textContent = list.length;
+      document.getElementById('favTitle').textContent = t('favorites');
+      document.getElementById('setClearValue').textContent = list.length + ' items';
+      var box = document.getElementById('favContent');
+      if (list.length === 0) {
+        box.innerHTML = '<div class="empty-state"><div class="icon">♥</div><p>' + t('favEmpty').replace('\\n', '<br>').replace('\n', '<br>') + '</p></div>';
+        return;
+      }
+      var html = '<div class="anime-grid">';
+      list.forEach(function(f) {
+        html += '<button type="button" class="anime-tile is-fav" data-id="' + f.id + '">' +
+          '<img src="' + f.cover + '" alt="" loading="lazy" onerror="this.style.opacity=0.3">' +
+          '<div class="tile-overlay">' +
+            '<div class="tile-top"><span class="tile-ep">♥</span></div>' +
+            '<div class="tile-title">' + f.title + '</div>' +
+          '</div></button>';
+      });
+      html += '</div>';
+      box.innerHTML = html;
+      box.querySelectorAll('.anime-tile').forEach(function(tile) {
+        tile.addEventListener('click', function() {
+          openModal(parseInt(tile.dataset.id, 10), null, null);
+        });
+      });
+    }
+
+    async function refresh(forceFetch) {
+      try { applyI18n(); } catch (e) { console.warn(e); }
+      renderDaysStrip();
+      if (currentTab === 'calendar') {
+        // Show whatever we already have for this day immediately
+        renderGrid();
+        try {
+          await ensureData(!!forceFetch);
+          renderGrid();
+          checkUpcomingNotifications();
+        } catch (e) {
+          console.error(e);
+          renderGrid();
+        }
+      } else if (currentTab === 'favorites') {
+        renderFavorites();
+      } else if (currentTab === 'settings') {
+        updateSettingsView();
+      }
+    }
+
+    function changeDay(delta) {
+      selectedDate = addDays(selectedDate, delta);
+      refresh(false);
+    }
+
+    function goToYmd(ymd) {
+      if (!ymd) return;
+      selectedDate = dateFromYMD(ymd);
+      refresh(false);
+    }
+
+    
+    // Day strip: event delegation (works after re-render)
+    (function() {
+      var strip = document.getElementById('daysStrip');
+      if (!strip) return;
+      var touchX = 0, touchY = 0, moved = false;
+      strip.addEventListener('click', function(e) {
+        var btn = e.target.closest('.day-pill');
+        if (!btn || !btn.dataset.ymd) return;
+        e.preventDefault();
+        selectedDate = dateFromYMD(btn.dataset.ymd);
+        refresh();
+      });
+      strip.addEventListener('touchstart', function(e) {
+        if (!e.changedTouches[0]) return;
+        touchX = e.changedTouches[0].clientX;
+        touchY = e.changedTouches[0].clientY;
+        moved = false;
+      }, { passive: true });
+      strip.addEventListener('touchmove', function(e) {
+        if (!e.changedTouches[0]) return;
+        if (Math.abs(e.changedTouches[0].clientX - touchX) > 12 || Math.abs(e.changedTouches[0].clientY - touchY) > 12) moved = true;
+      }, { passive: true });
+      strip.addEventListener('touchend', function(e) {
+        if (moved) return;
+        var btn = e.target.closest('.day-pill');
+        if (!btn || !btn.dataset.ymd) return;
+        selectedDate = dateFromYMD(btn.dataset.ymd);
+        refresh();
+      }, { passive: true });
+    })();
+
+    // Month arrows
+    document.getElementById('btnPrevMonth').onclick = function() {
+      selectedDate = addDays(selectedDate, -30);
+      fetchedRange = null;
+      refresh();
+    };
+    document.getElementById('btnNextMonth').onclick = function() {
+      selectedDate = addDays(selectedDate, 30);
+      fetchedRange = null;
+      refresh();
+    };
+    document.getElementById('btnPrevDay').onclick = function() { changeDay(-1); };
+    document.getElementById('btnNextDay').onclick = function() { changeDay(1); };
+    document.getElementById('btnToday').onclick = function() {
+      selectedDate = dateFromYMD(todayYMD());
+      refresh();
+    };
+
+
+    var swipeArea = document.getElementById('swipeArea');
+    swipeArea.addEventListener('touchstart', function(e) {
+      touchStartX = e.changedTouches[0].screenX;
+      touchStartY = e.changedTouches[0].screenY;
+      isSwiping = true;
+    }, { passive: true });
+    swipeArea.addEventListener('touchend', function(e) {
+      if (!isSwiping) return;
+      isSwiping = false;
+      var dx = e.changedTouches[0].screenX - touchStartX;
+      var dy = e.changedTouches[0].screenY - touchStartY;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        changeDay(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
+    var mouseDown = false, mouseStartX = 0;
+    swipeArea.addEventListener('mousedown', function(e) { mouseDown = true; mouseStartX = e.clientX; });
+    window.addEventListener('mouseup', function(e) {
+      if (!mouseDown) return;
+      mouseDown = false;
+      var dx = e.clientX - mouseStartX;
+      if (Math.abs(dx) > 60) changeDay(dx < 0 ? 1 : -1);
+    });
+
+    var overlay = document.getElementById('modalOverlay');
+    var modalContent = document.getElementById('modalContent');
+
+    function openModal(mediaId, episode, airingAt) {
+      var overlay = document.getElementById('modalOverlay');
+      var body = document.getElementById('modalContent');
+      if (!overlay || !body) {
+        alert('Error: modal no encontrado');
+        return;
+      }
+      body.innerHTML = '<div class="status-box" style="padding:40px"><div class="spinner"></div><p>' + t('loading') + '</p></div>';
+      overlay.classList.add('open');
+      document.body.classList.add('modal-open');
+
+      fetchMediaDetails(mediaId)
+        .then(function(media) {
+          // Show immediately with original text
+          var raw = media.description || '';
+          raw = String(raw).replace(/<br\s*\/?>/gi, '\n').replace(/<\/?[^>]+(>|$)/g, '').trim();
+          media._synopsisEs = raw;
+          renderModal(media, episode, airingAt);
+
+          // Translate in background if Spanish
+          if (prefs.lang === 'es' && raw) {
+            translateToSpanish(raw).then(function(translated) {
+              if (translated && translated !== raw) {
+                media._synopsisEs = translated;
+                var syn = document.querySelector('#modalContent .modal-synopsis');
+                // first synopsis paragraph is the one under Sinopsis section
+                var sections = document.querySelectorAll('#modalContent .modal-synopsis');
+                if (sections && sections[0]) sections[0].textContent = translated;
+              }
+            }).catch(function() {});
+          }
+        })
+        .catch(function(err) {
+          // Fallback: use data from schedule list
+          var fromList = null;
+          (allSchedules || []).some(function(s) {
+            if (s.media && s.media.id === mediaId) { fromList = s.media; return true; }
+          });
+          if (fromList) {
+            fromList._synopsisEs = t('noSynopsis');
+            renderModal(fromList, episode, airingAt);
+          } else {
+            body.innerHTML = '<div class="error" style="padding:24px"><strong>Error</strong><br>' +
+              (err && err.message ? err.message : 'No se pudo cargar') +
+              '<br><br><button type="button" id="btnCloseErr" style="padding:10px 16px;border:none;border-radius:10px;background:#8b6cff;color:#fff">Cerrar</button></div>';
+            var b = document.getElementById('btnCloseErr');
+            if (b) b.onclick = closeModal;
+          }
+        });
+    }
+    function closeModal() {
+      var overlay = document.getElementById('modalOverlay');
+      if (overlay) overlay.classList.remove('open');
+      document.body.classList.remove('modal-open');
+    }
+
+    
+    function buildTrailer(media) {
+      var html = '<div class="modal-section"><h3>' + t('trailer') + '</h3>';
+      var tr = media && media.trailer;
+      var vid = null;
+      var site = '';
+      if (tr && tr.id) {
+        vid = String(tr.id).trim();
+        site = String(tr.site || 'youtube').toLowerCase();
+      }
+
+      // Some responses put the full youtube URL in id
+      if (vid) {
+        var m = vid.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{6,})/);
+        if (m) { vid = m[1]; site = 'youtube'; }
+        // Dailymotion full URL
+        var dm = vid.match(/dailymotion\.com\/(?:video\/|embed\/video\/)([a-zA-Z0-9]+)/);
+        if (dm) { vid = dm[1]; site = 'dailymotion'; }
+      }
+
+      if (vid && (site === 'youtube' || site === 'yt' || site === '')) {
+        vid = vid.replace(/[^a-zA-Z0-9_-]/g, '');
+        if (vid.length >= 6) {
+          html += '<div class="modal-trailer">' +
+            '<iframe src="https://www.youtube-nocookie.com/embed/' + vid + '?rel=0&modestbranding=1&playsinline=1" ' +
+            'title="Trailer" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" ' +
+            'allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
+          // Also open on YouTube link
+          html += '<p style="margin-top:8px"><a class="platform-chip" href="https://www.youtube.com/watch?v=' + vid +
+            '" target="_blank" rel="noopener">YouTube ↗</a></p>';
+          html += '</div>';
+          return html;
+        }
+      }
+      if (vid && site.indexOf('daily') >= 0) {
+        html += '<div class="modal-trailer"><iframe src="https://www.dailymotion.com/embed/video/' + encodeURIComponent(vid) +
+          '" title="Trailer" allowfullscreen loading="lazy"></iframe></div></div>';
+        return html;
+      }
+
+      // Fallback: search on YouTube for this title trailer
+      var q = getTitle(media) + ' trailer oficial';
+      var searchUrl = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+      html += '<div class="modal-trailer" style="aspect-ratio:auto;min-height:auto;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center">';
+      if (tr && tr.thumbnail) {
+        html += '<a href="' + searchUrl + '" target="_blank" rel="noopener" style="display:block;width:100%">' +
+          '<img src="' + String(tr.thumbnail).replace(/"/g, '') + '" alt="Trailer" style="width:100%;border-radius:10px;display:block">' +
+          '</a>';
+      }
+      html += '<a class="platform-chip" href="' + searchUrl + '" target="_blank" rel="noopener" style="background:#ff0033;border-color:#ff0033;color:#fff">▶ ' +
+        (prefs.lang === 'en' ? 'Watch trailer on YouTube' : 'Ver trailer en YouTube') + '</a>';
+      html += '</div></div>';
+      return html;
+    }
+
+    function buildWhereToWatch(media) {
+      var links = media.externalLinks || [];
+      // Prefer streaming type; also include well-known sites
+      var streamSites = {
+        'Crunchyroll': 1, 'Netflix': 1, 'Amazon': 1, 'Prime Video': 1, 'HIDIVE': 1,
+        'Disney Plus': 1, 'Disney+': 1, 'Hulu': 1, 'YouTube': 1, 'Bilibili': 1,
+        'iQIYI': 1, 'VRV': 1, 'Tubi TV': 1, 'AnimeLab': 1, 'Funimation': 1,
+        'Max': 1, 'Wakanim': 1, 'AnimeDigitalNetwork': 1, 'Tencent Video': 1
+      };
+      var platforms = [];
+      var seen = {};
+      links.forEach(function(l) {
+        if (!l || !l.url || !l.site) return;
+        var type = (l.type || '').toUpperCase();
+        var isStream = type === 'STREAMING' || streamSites[l.site];
+        if (!isStream) return;
+        if (seen[l.site]) return;
+        seen[l.site] = 1;
+        platforms.push(l);
+      });
+      var html = '<div class="modal-section"><h3>' + t('whereToWatch') + '</h3>';
+      if (!platforms.length) {
+        html += '<p class="modal-synopsis">' + t('noPlatforms') + '</p></div>';
+        return html;
+      }
+      html += '<div class="modal-platforms">';
+      platforms.forEach(function(p) {
+        var color = p.color ? String(p.color) : '';
+        if (color && color.charAt(0) !== '#') color = '#' + color;
+        var style = color ? ('border-color:' + color + '55;') : '';
+        var dot = color ? ('background:' + color) : '';
+        html += '<a class="platform-chip" href="' + p.url.replace(/"/g, '') + '" target="_blank" rel="noopener" style="' + style + '">' +
+          '<span class="dot" style="' + dot + '"></span>' + escapeHtml(p.site) + '</a>';
+      });
+      html += '</div></div>';
+      return html;
+    }
+
+    function renderModal(media, episode, airingAt) {
+      var title = getTitle(media);
+      var alt = getAltTitle(media);
+      var cover = (media.coverImage && (media.coverImage.extraLarge || media.coverImage.large)) || '';
+      var banner = media.bannerImage || cover;
+      var score = media.averageScore || media.meanScore;
+      var studios = (media.studios && media.studios.nodes) ? media.studios.nodes.map(function(s) { return s.name; }).join(', ') : '—';
+      var genres = media.genres || [];
+      var synopsis = media._synopsisEs || media.description || t('noSynopsis');
+      if (synopsis === media.description) {
+        synopsis = String(synopsis).replace(/<br\s*\/?>/gi, '\n').replace(/<\/?[^>]+(>|$)/g, '').trim();
+      }
+      if (!synopsis) synopsis = t('noSynopsis');
+      var fav = isFav(media.id);
+      var formatMap = { TV: 'TV', TV_SHORT: 'TV Short', MOVIE: prefs.lang === 'en' ? 'Movie' : 'Película', OVA: 'OVA', ONA: 'ONA', SPECIAL: prefs.lang === 'en' ? 'Special' : 'Especial' };
+      var statusMap = {
+        RELEASING: prefs.lang === 'en' ? 'Airing' : 'En emisión',
+        FINISHED: prefs.lang === 'en' ? 'Finished' : 'Finalizado',
+        NOT_YET_RELEASED: prefs.lang === 'en' ? 'Upcoming' : 'Próximamente',
+        CANCELLED: prefs.lang === 'en' ? 'Cancelled' : 'Cancelado',
+        HIATUS: prefs.lang === 'en' ? 'Hiatus' : 'En pausa'
+      };
+      var timePill = '';
+      if (episode != null && airingAt != null) {
+        timePill = '<div class="stat-pill time"><strong>Ep ' + episode + '</strong> · ' + formatDateTime(airingAt) + '</div>';
+      } else if (media.nextAiringEpisode) {
+        timePill = '<div class="stat-pill time"><strong>Ep ' + media.nextAiringEpisode.episode + '</strong> · ' + formatDateTime(media.nextAiringEpisode.airingAt) + '</div>';
+      }
+
+      var modalContent = document.getElementById('modalContent');
+      if (!modalContent) return;
+      modalContent.innerHTML =
+        '<img class="modal-banner" src="' + banner + '" alt="" onerror="this.style.display=\'none\'">' +
+        '<div class="modal-body">' +
+          '<div class="modal-header-row">' +
+            '<img class="modal-cover" src="' + cover + '" alt="" onerror="this.style.opacity=0.4">' +
+            '<div class="modal-titles"><div class="modal-title">' + title + '</div>' +
+            (alt ? '<div class="modal-title-alt">' + alt + '</div>' : '') + '</div>' +
+          '</div>' +
+          '<div class="modal-stats">' + timePill +
+            (score ? '<div class="stat-pill score"><strong>★ ' + score + '%</strong></div>' : '') +
+            '<div class="stat-pill"><strong>' + (formatMap[media.format] || media.format || '—') + '</strong></div>' +
+            '<div class="stat-pill">' + (statusMap[media.status] || media.status || '—') + '</div>' +
+            (media.episodes ? '<div class="stat-pill">' + media.episodes + ' eps</div>' : '') +
+          '</div>' +
+          (genres.length ? '<div class="modal-section"><h3>' + t('genres') + '</h3><div class="modal-genres">' +
+            genres.map(function(g) { return '<span class="genre-tag">' + g + '</span>'; }).join('') + '</div></div>' : '') +
+          '<div class="modal-section"><h3>' + t('synopsis') + '</h3><p class="modal-synopsis">' + escapeHtml(synopsis) + '</p></div>' +
+          '<div class="modal-section"><h3>' + t('studio') + '</h3><p class="modal-synopsis">' + studios + '</p></div>' +
+          buildWhereToWatch(media) +
+          buildTrailer(media) +
+          '<div class="modal-actions">' +
+            '<button type="button" class="btn btn-fav' + (fav ? ' is-fav' : '') + '" id="btnToggleFav">' +
+              (fav ? '♥ ' + t('removeFav') : '♡ ' + t('addFav')) + '</button>' +
+            '<button type="button" class="btn btn-primary" id="btnCloseModal">' + t('close') + '</button>' +
+            '<a class="btn btn-secondary" href="' + (media.siteUrl || 'https://anilist.co/anime/' + media.id) + '" target="_blank" rel="noopener">AniList ↗</a>' +
+          '</div>' +
+        '</div>';
+
+      document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+      document.getElementById('btnToggleFav').addEventListener('click', function() {
+        var nowFav = toggleFav(media);
+        var btn = document.getElementById('btnToggleFav');
+        btn.classList.toggle('is-fav', nowFav);
+        btn.textContent = nowFav ? ('♥ ' + t('removeFav')) : ('♡ ' + t('addFav'));
+        if (currentTab === 'calendar') renderGrid();
+        if (currentTab === 'favorites') renderFavorites();
+      });
+    }
+
+    (function() {
+      var overlay = document.getElementById('modalOverlay');
+      var closeBtn = document.getElementById('modalClose');
+      if (closeBtn) closeBtn.addEventListener('click', closeModal);
+      if (overlay) overlay.addEventListener('click', function(e) { if (e.target === overlay) closeModal(); });
+    })();
+    document.addEventListener('keydown', function(e) {
+      var overlay = document.getElementById('modalOverlay');
+      if (e.key === 'Escape' && overlay && overlay.classList.contains('open')) closeModal();
+      if ((overlay && overlay.classList.contains('open')) || currentTab !== 'calendar') return;
+      if (e.key === 'ArrowLeft') changeDay(-1);
+      if (e.key === 'ArrowRight') changeDay(1);
+    });
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('tabCalendar').style.display = tab === 'calendar' ? 'block' : 'none';
+      document.getElementById('tabFavorites').style.display = tab === 'favorites' ? 'block' : 'none';
+      document.getElementById('tabSettings').style.display = tab === 'settings' ? 'block' : 'none';
+      document.getElementById('appHeader').style.display = tab === 'calendar' ? 'block' : 'none';
+      document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
+      if (tab === 'calendar') document.getElementById('navCalendar').classList.add('active');
+      if (tab === 'favorites') document.getElementById('navFavorites').classList.add('active');
+      if (tab === 'settings') document.getElementById('navSettings').classList.add('active');
+      refresh();
+    }
+
+    document.getElementById('navCalendar').addEventListener('click', function() { switchTab('calendar'); });
+    document.getElementById('navFavorites').addEventListener('click', function() { switchTab('favorites'); });
+    document.getElementById('navSettings').addEventListener('click', function() { switchTab('settings'); });
+
+    
+    
+    
+
+    document.getElementById('filters').addEventListener('click', function(e) {
+      var chip = e.target.closest('.chip');
+      if (!chip) return;
+      document.querySelectorAll('.chip').forEach(function(c) { c.classList.remove('active'); });
+      chip.classList.add('active');
+      currentFilter = chip.dataset.filter;
+      renderGrid();
+    });
+
+    function updateSettingsView() {
+      var sc = document.getElementById('settingsCountry');
+      var sl = document.getElementById('settingsLang');
+      if (sc) sc.value = prefs.timezone;
+      if (sl) sl.value = prefs.lang;
+      document.getElementById('setClearValue').textContent = Object.keys(favorites).length + ' items';
+      document.getElementById('setCountryLabel').textContent = t('country');
+      document.getElementById('setLangLabel').textContent = t('language');
+      document.getElementById('setClearLabel').textContent = t('clearFavs');
+      document.getElementById('btnClearFavs').textContent = t('clearAll');
+      document.getElementById('creditNote').innerHTML = t('creditNote').replace(/\\n/g, '<br>').replace(/\n/g, '<br>');
+      document.getElementById('profileName').textContent = prefs.displayName || (prefs.lang === 'en' ? 'User' : 'Usuario');
+      document.getElementById('profileSub').textContent = COUNTRY_NAMES[prefs.timezone] || prefs.timezone;
+      renderProfileImages();
+      updateNotifyButton();
+    }
+
+    function applyProfileStyle() {
+      var root = document.documentElement;
+      var shapeMap = { circle: '50%', rounded: '18px', square: '8px' };
+      root.style.setProperty('--avatar-size', prefs.avatarSize || '72px');
+      root.style.setProperty('--avatar-radius', shapeMap[prefs.avatarShape] || '50%');
+      root.style.setProperty('--banner-height', prefs.bannerHeight || '120px');
+
+      function mark(containerId, attr, value) {
+        var box = document.getElementById(containerId);
+        if (!box) return;
+        box.querySelectorAll('.style-opt').forEach(function(b) {
+          b.classList.toggle('active', b.getAttribute(attr) === value);
+        });
+      }
+      mark('avatarShapeOpts', 'data-shape', prefs.avatarShape || 'circle');
+      mark('avatarSizeOpts', 'data-size', prefs.avatarSize || '72px');
+      mark('bannerHeightOpts', 'data-h', prefs.bannerHeight || '120px');
+    }
+
+    function renderProfileImages() {
+      var bannerBox = document.getElementById('profileBannerBox');
+      var avatarBox = document.getElementById('avatarBox');
+      if (!bannerBox || !avatarBox) return;
+      if (prefs.banner) {
+        bannerBox.innerHTML = '<img class="profile-banner" src="' + prefs.banner + '" alt="Banner">';
+      } else {
+        bannerBox.innerHTML = '<div class="profile-banner-placeholder" id="bannerPlaceholder">Banner</div>';
+      }
+      if (prefs.avatar) {
+        avatarBox.innerHTML = '<img class="profile-avatar" src="' + prefs.avatar + '" alt="Avatar">';
+      } else {
+        avatarBox.innerHTML = '<div class="profile-avatar-placeholder" id="avatarPlaceholder">👤</div>';
+      }
+      applyProfileStyle();
+    }
+
+    function readImageFile(file, maxW, maxH, quality, cb) {
+      if (!file || !file.type.startsWith('image/')) return;
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        var img = new Image();
+        img.onload = function() {
+          var w = img.width, h = img.height;
+          var scale = Math.min(1, maxW / w, maxH / h);
+          var cw = Math.round(w * scale), ch = Math.round(h * scale);
+          var canvas = document.createElement('canvas');
+          canvas.width = cw; canvas.height = ch;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, cw, ch);
+          cb(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function applyI18n() {
+      document.getElementById('setupSubtitle').textContent = t('setupSubtitle');
+      document.getElementById('labelCountry').textContent = t('labelCountry');
+      document.getElementById('labelLanguage').textContent = t('labelLanguage');
+      document.getElementById('btnSaveSetup').textContent = t('btnContinue');
+      document.getElementById('loadingText').textContent = t('loading');
+      document.getElementById('swipeHint').textContent = t('swipeHint');
+      document.getElementById('navCalLabel').textContent = t('calendar');
+      document.getElementById('navFavLabel').textContent = t('favorites');
+      document.getElementById('navSetLabel').textContent = t('settings');
+      document.getElementById('favTitle').textContent = t('favorites');
+      var las = document.getElementById('labelAvatarShape');
+      if (las) las.textContent = prefs.lang === 'en' ? 'Photo shape' : 'Forma de la foto';
+      var lasz = document.getElementById('labelAvatarSize');
+      if (lasz) lasz.textContent = prefs.lang === 'en' ? 'Photo size' : 'Tamaño de la foto';
+      var lbh = document.getElementById('labelBannerHeight');
+      if (lbh) lbh.textContent = prefs.lang === 'en' ? 'Banner height' : 'Altura del banner';
+      document.getElementById('favEmpty').innerHTML = t('favEmpty').replace('\\n', '<br>').replace('\n', '<br>');
+      var chips = document.querySelectorAll('#filters .chip');
+      if (chips[0]) chips[0].textContent = t('all');
+      if (chips[1]) chips[1].textContent = t('tv');
+      if (chips[2]) chips[2].textContent = t('movies');
+      if (chips[3]) chips[3].textContent = t('ova');
+      if (chips[4]) chips[4].textContent = t('noAdult');
+    }
+
+    function showSetup() {
+      document.getElementById('selectCountry').value = prefs.timezone;
+      document.getElementById('selectLanguage').value = prefs.lang;
+      applyI18n();
+      document.getElementById('setupOverlay').classList.add('open');
+      document.body.classList.add('setup-open');
+    }
+    function hideSetup() {
+      document.getElementById('setupOverlay').classList.remove('open');
+      document.body.classList.remove('setup-open');
+    }
+
+    document.getElementById('btnSaveSetup').addEventListener('click', function() {
+      prefs.timezone = document.getElementById('selectCountry').value;
+      prefs.lang = document.getElementById('selectLanguage').value;
+      prefs.setupDone = true;
+      savePrefs();
+      hideSetup();
+      fetchedRange = null;
+      applyI18n();
+      refresh();
+    });
+
+    document.getElementById('selectLanguage').addEventListener('change', function() {
+      prefs.lang = document.getElementById('selectLanguage').value;
+      applyI18n();
+    });
+
+
+    // Settings: country & language (direct selects)
+    
+    function bindStyleOpts(containerId, attr, prefKey) {
+      var box = document.getElementById(containerId);
+      if (!box) return;
+      box.addEventListener('click', function(e) {
+        var btn = e.target.closest('.style-opt');
+        if (!btn) return;
+        prefs[prefKey] = btn.getAttribute(attr);
+        savePrefs();
+        applyProfileStyle();
+      });
+    }
+    bindStyleOpts('avatarShapeOpts', 'data-shape', 'avatarShape');
+    bindStyleOpts('avatarSizeOpts', 'data-size', 'avatarSize');
+    bindStyleOpts('bannerHeightOpts', 'data-h', 'bannerHeight');
+
+document.getElementById('btnClearFavs').addEventListener('click', function() {
+      if (confirm(prefs.lang === 'en' ? 'Clear all favorites?' : '¿Borrar todos los favoritos?')) {
+        favorites = {};
+        saveFavs();
+        updateSettingsView();
+        alert(t('cleared'));
+      }
+    });
+
+    document.getElementById('settingsCountry').addEventListener('change', function() {
+      prefs.timezone = this.value;
+      savePrefs();
+      fetchedRange = null;
+      selectedDate = dateFromYMD(todayYMD());
+      document.getElementById('profileSub').textContent = COUNTRY_NAMES[prefs.timezone] || prefs.timezone;
+      document.getElementById('tzBadge').textContent = COUNTRY_NAMES[prefs.timezone] || prefs.timezone.split('/').pop();
+      if (currentTab === 'calendar') refresh();
+    });
+    document.getElementById('settingsLang').addEventListener('change', function() {
+      prefs.lang = this.value;
+      savePrefs();
+      applyI18n();
+      updateSettingsView();
+      if (currentTab === 'calendar') refresh();
+    });
+
+    document.getElementById('inputAvatar').addEventListener('change', function(e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      fileToDataUrl(file, function(url) {
+        cropState.scale = 1;
+        cropState.offsetX = 0;
+        cropState.offsetY = 0;
+        openCropper(url, 'avatar');
+      });
+      e.target.value = '';
+    });
+    document.getElementById('inputBanner').addEventListener('change', function(e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      fileToDataUrl(file, function(url) {
+        cropState.scale = 1;
+        cropState.offsetX = 0;
+        cropState.offsetY = 0;
+        openCropper(url, 'banner');
+      });
+      e.target.value = '';
+    });
+    document.getElementById('btnClearProfile').addEventListener('click', function() {
+      prefs.avatar = null;
+      prefs.banner = null;
+      savePrefs();
+      renderProfileImages();
+    });
+
+
+    // ===== CROPPER =====
+    var cropState = {
+      mode: 'avatar',
+      naturalW: 0,
+      naturalH: 0,
+      scale: 1,
+      minScale: 1,
+      offsetX: 0,
+      offsetY: 0,
+      pointers: {},
+      lastPinchDist: 0,
+      gesturing: false
+    };
+
+    function openCropper(dataUrl, mode) {
+      cropState.mode = mode;
+      cropState.scale = 1;
+      cropState.offsetX = 0;
+      cropState.offsetY = 0;
+      cropState.pointers = {};
+      cropState.lastPinchDist = 0;
+
+      var overlay = document.getElementById('cropOverlay');
+      var imgEl = document.getElementById('cropImg');
+      var mask = document.getElementById('cropMask');
+      var title = document.getElementById('cropTitle');
+
+      title.textContent = mode === 'avatar'
+        ? (prefs.lang === 'en' ? 'Crop photo' : 'Recortar foto')
+        : (prefs.lang === 'en' ? 'Crop banner' : 'Recortar banner');
+      document.getElementById('cropHint').textContent = prefs.lang === 'en'
+        ? 'Two fingers to zoom · drag up/down/sideways to move'
+        : 'Dos dedos para zoom · arrastra arriba, abajo o a los lados';
+      document.getElementById('cropCancel').textContent = prefs.lang === 'en' ? 'Cancel' : 'Cancelar';
+      document.getElementById('cropSave').textContent = prefs.lang === 'en' ? 'Save' : 'Guardar';
+
+      mask.className = 'crop-mask ' + (mode === 'avatar' ? 'circle' : 'rect');
+
+      function onReady() {
+        cropState.naturalW = imgEl.naturalWidth || imgEl.width;
+        cropState.naturalH = imgEl.naturalHeight || imgEl.height;
+        cropState.offsetX = 0;
+        cropState.offsetY = 0;
+        cropState.scale = 1;
+        layoutCropper(true);
+        overlay.classList.add('open');
+        document.body.classList.add('modal-open');
+      }
+
+      if (imgEl.src === dataUrl && imgEl.complete && imgEl.naturalWidth) {
+        onReady();
+      } else {
+        imgEl.onload = onReady;
+        imgEl.src = dataUrl;
+      }
+    }
+
+    function layoutCropper(center) {
+      var stage = document.getElementById('cropStage');
+      var mask = document.getElementById('cropMask');
+      if (!stage || !mask) return;
+      var sw = stage.clientWidth;
+      var sh = stage.clientHeight;
+      if (sw < 10 || sh < 10) return;
+
+      var maskW, maskH;
+      if (cropState.mode === 'avatar') {
+        maskW = maskH = Math.min(sw, sh) * 0.7;
+      } else {
+        maskW = Math.min(sw * 0.92, 440);
+        maskH = maskW * 0.42;
+      }
+      mask.style.width = maskW + 'px';
+      mask.style.height = maskH + 'px';
+      mask.style.left = ((sw - maskW) / 2) + 'px';
+      mask.style.top = ((sh - maskH) / 2) + 'px';
+
+      var minScale = Math.max(maskW / cropState.naturalW, maskH / cropState.naturalH);
+      cropState.minScale = minScale;
+      if (center || cropState.scale < minScale) {
+        cropState.scale = minScale;
+      }
+      cropState.scale = Math.min(minScale * 4, Math.max(minScale, cropState.scale));
+
+      if (center || !cropState.offsetX) {
+        cropState.offsetX = sw / 2;
+        cropState.offsetY = sh / 2;
+      }
+      clampCropOffset();
+      applyCropTransform();
+    }
+
+    function applyCropTransform() {
+      var imgEl = document.getElementById('cropImg');
+      if (!imgEl) return;
+      var w = cropState.naturalW * cropState.scale;
+      var h = cropState.naturalH * cropState.scale;
+      imgEl.style.width = w + 'px';
+      imgEl.style.height = h + 'px';
+      imgEl.style.left = (cropState.offsetX - w / 2) + 'px';
+      imgEl.style.top = (cropState.offsetY - h / 2) + 'px';
+    }
+
+    function clampCropOffset() {
+      var stage = document.getElementById('cropStage');
+      var mask = document.getElementById('cropMask');
+      if (!stage || !mask) return;
+      var sw = stage.clientWidth, sh = stage.clientHeight;
+      var maskW = mask.offsetWidth, maskH = mask.offsetHeight;
+      var maskLeft = (sw - maskW) / 2;
+      var maskTop = (sh - maskH) / 2;
+      var w = cropState.naturalW * cropState.scale;
+      var h = cropState.naturalH * cropState.scale;
+      var loX = maskLeft + maskW - w / 2;
+      var hiX = maskLeft + w / 2;
+      var loY = maskTop + maskH - h / 2;
+      var hiY = maskTop + h / 2;
+      if (loX > hiX) { cropState.offsetX = (loX + hiX) / 2; }
+      else { cropState.offsetX = Math.min(hiX, Math.max(loX, cropState.offsetX)); }
+      if (loY > hiY) { cropState.offsetY = (loY + hiY) / 2; }
+      else { cropState.offsetY = Math.min(hiY, Math.max(loY, cropState.offsetY)); }
+    }
+
+    function closeCropper() {
+      var overlay = document.getElementById('cropOverlay');
+      if (overlay) overlay.classList.remove('open');
+      document.body.classList.remove('modal-open');
+      cropState.pointers = {};
+      cropState.lastPinchDist = 0;
+    }
+
+    function saveCrop() {
+      var stage = document.getElementById('cropStage');
+      var mask = document.getElementById('cropMask');
+      var imgEl = document.getElementById('cropImg');
+      if (!stage || !mask || !imgEl) return;
+
+      var sw = stage.clientWidth, sh = stage.clientHeight;
+      var maskW = mask.offsetWidth, maskH = mask.offsetHeight;
+      var maskLeft = (sw - maskW) / 2;
+      var maskTop = (sh - maskH) / 2;
+
+      var outW, outH;
+      if (cropState.mode === 'avatar') {
+        outW = outH = 512;
+      } else {
+        outW = 1000;
+        outH = Math.round(1000 * (maskH / maskW));
+      }
+
+      var canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      var ctx = canvas.getContext('2d');
+
+      var imgLeft = cropState.offsetX - (cropState.naturalW * cropState.scale) / 2;
+      var imgTop = cropState.offsetY - (cropState.naturalH * cropState.scale) / 2;
+      var sx = (maskLeft - imgLeft) / cropState.scale;
+      var sy = (maskTop - imgTop) / cropState.scale;
+      var swN = maskW / cropState.scale;
+      var shN = maskH / cropState.scale;
+
+      ctx.fillStyle = '#111';
+      ctx.fillRect(0, 0, outW, outH);
+      try {
+        ctx.drawImage(imgEl, sx, sy, swN, shN, 0, 0, outW, outH);
+      } catch (err) {
+        console.error(err);
+        alert(prefs.lang === 'en' ? 'Could not crop image' : 'No se pudo recortar la imagen');
+        return;
+      }
+
+      var dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      if (cropState.mode === 'avatar') prefs.avatar = dataUrl;
+      else prefs.banner = dataUrl;
+      savePrefs();
+      renderProfileImages();
+      closeCropper();
+    }
+
+    // Gestures: 1 finger = move (any direction), 2 fingers = pinch zoom
+    (function setupCropGestures() {
+      var stage = document.getElementById('cropStage');
+      if (!stage) return;
+
+      var active = {}; // id -> {x, y}
+      var pinchDist = 0;
+
+      function list() {
+        return Object.keys(active).map(function(k) { return active[k]; });
+      }
+
+      function onStart(id, x, y) {
+        active[id] = { x: x, y: y };
+        var pts = list();
+        if (pts.length === 2) {
+          pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      }
+
+      function onMove(id, x, y) {
+        if (!active[id]) return;
+        var prev = active[id];
+        var dx = x - prev.x;
+        var dy = y - prev.y;
+        active[id] = { x: x, y: y };
+
+        var pts = list();
+        if (pts.length >= 2) {
+          var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          var midX = (pts[0].x + pts[1].x) / 2;
+          var midY = (pts[0].y + pts[1].y) / 2;
+          if (pinchDist > 0 && dist > 0) {
+            var factor = dist / pinchDist;
+            var oldScale = cropState.scale;
+            cropState.scale = Math.min(cropState.minScale * 5, Math.max(cropState.minScale, cropState.scale * factor));
+            var ratio = cropState.scale / oldScale;
+            cropState.offsetX = midX - (midX - cropState.offsetX) * ratio;
+            cropState.offsetY = midY - (midY - cropState.offsetY) * ratio;
+          }
+          // Two-finger pan: move image with the midpoint of the fingers
+          if (cropState._lastMidX != null) {
+            cropState.offsetX += midX - cropState._lastMidX;
+            cropState.offsetY += midY - cropState._lastMidY;
+          }
+          cropState._lastMidX = midX;
+          cropState._lastMidY = midY;
+          clampCropOffset();
+          applyCropTransform();
+          pinchDist = dist;
+        } else {
+          cropState._lastMidX = null;
+          cropState._lastMidY = null;
+
+          // Single finger: free pan up/down/left/right
+          cropState.offsetX += dx;
+          cropState.offsetY += dy;
+          clampCropOffset();
+          applyCropTransform();
+        }
+      }
+
+      function onEnd(id) {
+        delete active[id];
+        if (list().length < 2) {
+          pinchDist = 0;
+          cropState._lastMidX = null;
+          cropState._lastMidY = null;
+        }
+      }
+
+      // Touch events (most reliable on Android)
+      stage.addEventListener('touchstart', function(e) {
+        if (!document.getElementById('cropOverlay').classList.contains('open')) return;
+        e.preventDefault();
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i];
+          onStart('t' + t.identifier, t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      stage.addEventListener('touchmove', function(e) {
+        if (!document.getElementById('cropOverlay').classList.contains('open')) return;
+        e.preventDefault();
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i];
+          onMove('t' + t.identifier, t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      stage.addEventListener('touchend', function(e) {
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          onEnd('t' + e.changedTouches[i].identifier);
+        }
+      });
+      stage.addEventListener('touchcancel', function(e) {
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          onEnd('t' + e.changedTouches[i].identifier);
+        }
+      });
+
+      // Mouse / pen (desktop)
+      stage.addEventListener('pointerdown', function(e) {
+        if (e.pointerType === 'touch') return; // handled by touch
+        if (!document.getElementById('cropOverlay').classList.contains('open')) return;
+        stage.setPointerCapture(e.pointerId);
+        onStart('p' + e.pointerId, e.clientX, e.clientY);
+      });
+      stage.addEventListener('pointermove', function(e) {
+        if (e.pointerType === 'touch') return;
+        onMove('p' + e.pointerId, e.clientX, e.clientY);
+      });
+      stage.addEventListener('pointerup', function(e) {
+        if (e.pointerType === 'touch') return;
+        onEnd('p' + e.pointerId);
+      });
+      stage.addEventListener('pointercancel', function(e) {
+        if (e.pointerType === 'touch') return;
+        onEnd('p' + e.pointerId);
+      });
+
+      // Wheel zoom on desktop
+      stage.addEventListener('wheel', function(e) {
+        if (!document.getElementById('cropOverlay').classList.contains('open')) return;
+        e.preventDefault();
+        var factor = e.deltaY < 0 ? 1.08 : 1 / 1.08;
+        var oldScale = cropState.scale;
+        cropState.scale = Math.min(cropState.minScale * 5, Math.max(cropState.minScale, cropState.scale * factor));
+        var ratio = cropState.scale / oldScale;
+        var rect = stage.getBoundingClientRect();
+        var mx = e.clientX - rect.left;
+        var my = e.clientY - rect.top;
+        cropState.offsetX = mx - (mx - cropState.offsetX) * ratio;
+        cropState.offsetY = my - (my - cropState.offsetY) * ratio;
+        clampCropOffset();
+        applyCropTransform();
+      }, { passive: false });
+
+      document.getElementById('cropCancel').addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCropper();
+      });
+      document.getElementById('cropSave').addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        saveCrop();
+      });
+
+      window.addEventListener('resize', function() {
+        if (document.getElementById('cropOverlay').classList.contains('open')) {
+          layoutCropper(false);
+        }
+      });
+    })();
+
+    function fileToDataUrl(file, cb) {
+      var reader = new FileReader();
+      reader.onload = function(e) { cb(e.target.result); };
+      reader.readAsDataURL(file);
+    }
+
+
+
+    function saveNotified() {
+      try { localStorage.setItem('anime_cal_notified', JSON.stringify(notifiedKeys)); } catch (e) {}
+    }
+
+    function updateNotifyButton() {
+      var btn = document.getElementById('btnToggleNotify');
+      if (!btn) return;
+      if (prefs.notifications) {
+        btn.textContent = prefs.lang === 'en' ? 'Notifications: ON' : 'Notificaciones: ACTIVADAS';
+        btn.classList.add('active');
+      } else {
+        btn.textContent = prefs.lang === 'en' ? 'Enable notifications' : 'Activar notificaciones';
+        btn.classList.remove('active');
+      }
+      var hint = document.getElementById('setNotifyHint');
+      if (hint) {
+        hint.textContent = prefs.lang === 'en'
+          ? 'Alerts when a favorite is about to air (while the app is open).'
+          : 'Avisos cuando un favorito esté por emitirse (con la app abierta).';
+      }
+      var lab = document.getElementById('setNotifyLabel');
+      if (lab) lab.textContent = prefs.lang === 'en' ? 'Notifications' : 'Notificaciones';
+    }
+
+    async function enableNotifications() {
+      if (!('Notification' in window)) {
+        alert(prefs.lang === 'en' ? 'This browser does not support notifications' : 'Este navegador no soporta notificaciones');
+        return false;
+      }
+      var perm = Notification.permission;
+      if (perm === 'denied') {
+        alert(prefs.lang === 'en' ? 'Notifications are blocked. Enable them in browser settings.' : 'Las notificaciones están bloqueadas. Actívalas en la configuración del navegador.');
+        return false;
+      }
+      if (perm !== 'granted') {
+        perm = await Notification.requestPermission();
+      }
+      return perm === 'granted';
+    }
+
+    function sendAnimeNotification(title, body, tag) {
+      if (!prefs.notifications || !('Notification' in window) || Notification.permission !== 'granted') return;
+      try {
+        new Notification(title, {
+          body: body,
+          tag: tag || undefined,
+          icon: undefined
+        });
+      } catch (e) { console.warn(e); }
+    }
+
+    function checkUpcomingNotifications() {
+      if (!prefs.notifications || Notification.permission !== 'granted') return;
+      var now = Math.floor(Date.now() / 1000);
+      // window: from 2 min ago to 20 min ahead
+      var list = allSchedules || [];
+      list.forEach(function(s) {
+        if (!s.media || !isFav(s.media.id)) return;
+        var key = s.media.id + '-' + s.episode + '-' + s.airingAt;
+        if (notifiedKeys[key]) return;
+        var diff = s.airingAt - now;
+        if (diff <= 20 * 60 && diff >= -2 * 60) {
+          var title = getTitle(s.media);
+          var body = (prefs.lang === 'en' ? 'Episode ' : 'Episodio ') + s.episode + ' · ' + formatTime(s.airingAt);
+          sendAnimeNotification(title, body, key);
+          notifiedKeys[key] = Date.now();
+          saveNotified();
+        }
+      });
+      // prune old keys (>7 days)
+      var cut = Date.now() - 7 * 86400000;
+      Object.keys(notifiedKeys).forEach(function(k) {
+        if (notifiedKeys[k] < cut) delete notifiedKeys[k];
+      });
+      saveNotified();
+    }
+
+    document.getElementById('btnToggleNotify').addEventListener('click', async function() {
+      if (prefs.notifications) {
+        prefs.notifications = false;
+        savePrefs();
+        updateNotifyButton();
+        return;
+      }
+      var ok = await enableNotifications();
+      if (ok) {
+        prefs.notifications = true;
+        savePrefs();
+        updateNotifyButton();
+        checkUpcomingNotifications();
+        alert(prefs.lang === 'en'
+          ? 'Done. You will get alerts for favorites about to air.'
+          : 'Listo. Recibirás avisos de tus favoritos cuando estén por emitirse.');
+      }
+    });
+
+    setInterval(checkUpcomingNotifications, 60000);
+
+
+    // Global click delegation for day pills, tiles, nav
+    document.addEventListener('click', function(e) {
+      var pill = e.target.closest('.day-pill');
+      if (pill && pill.dataset.ymd) {
+        e.preventDefault();
+        goToYmd(pill.dataset.ymd);
+        return;
+      }
+      var tile = e.target.closest('.anime-tile');
+      if (tile && tile.dataset.id) {
+        e.preventDefault();
+        openModal(parseInt(tile.dataset.id, 10), parseInt(tile.dataset.episode, 10), parseInt(tile.dataset.airing, 10));
+        return;
+      }
+      if (e.target.closest('#btnPrevDay')) { e.preventDefault(); changeDay(-1); return; }
+      if (e.target.closest('#btnNextDay')) { e.preventDefault(); changeDay(1); return; }
+      if (e.target.closest('#btnPrevMonth')) { e.preventDefault(); selectedDate = addDays(selectedDate, -30); fetchedRange = null; refresh(true); return; }
+      if (e.target.closest('#btnNextMonth')) { e.preventDefault(); selectedDate = addDays(selectedDate, 30); fetchedRange = null; refresh(true); return; }
+      if (e.target.closest('#btnToday')) { e.preventDefault(); selectedDate = dateFromYMD(todayYMD()); refresh(false); return; }
+    });
+
+
+    loadPrefs();
+    loadFavs();
+    applyProfileStyle();
+    selectedDate = dateFromYMD(todayYMD());
+    if (!prefs.setupDone) showSetup();
+    else { applyI18n(); refresh(); }
+  </script>
+</body>
+</html>
